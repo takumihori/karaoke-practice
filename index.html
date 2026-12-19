@@ -37,11 +37,24 @@ main{flex:1;min-height:170px;position:relative;margin:0 10px;border-radius:14px;
 #scoreRow{display:flex;gap:6px;align-items:baseline}
 #scoreRow[hidden]{display:none}
 #score small{font-size:11px}
-#techV{font-size:11px;color:var(--red);line-height:1.4;text-align:right}
+#techV{font-size:13px;font-weight:900;color:var(--red);line-height:1.4;text-align:right}
 #techV:empty{display:none}
 #score b{font-size:18px;font-weight:900}
-#lyr{padding:8px 14px 0;text-align:center}
-#l1{font-size:24px;font-weight:900;line-height:1.35;min-height:1.35em;white-space:nowrap;overflow:hidden}
+#lyr{padding:6px 14px 0;text-align:center}
+/* 歌詞がある時は音程バーを低くして、歌詞をすぐ下に置く（カラオケのように両方を一度に見る） */
+body.hasLyr main{flex:0 0 auto;height:min(40dvh,300px)}
+body.hasLyr #lyr{flex:1;min-height:0;display:flex;flex-direction:column}
+#lgd{margin-top:10px;padding:0;font-size:10.5px;line-height:1.5;color:#8a8a8a;display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px}
+#lgd b{font-weight:900}
+#lgd .r b{color:var(--red)}
+#lgd[hidden]{display:none}
+#l1{font-size:26px;font-weight:900;line-height:1.35;min-height:1.35em;white-space:nowrap;overflow:hidden;padding-bottom:17px}
+#l1 span{position:relative}
+#l1 span[data-g]::before,#l1 span[data-r]::after{position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);font-size:13px;line-height:1;font-weight:900;white-space:nowrap;letter-spacing:0}
+#l1 span[data-g]::before{content:attr(data-g);color:#9a9a9a}
+#l1 span[data-r]::after{content:attr(data-r);color:var(--red)}
+#l1 span[data-g][data-r]::before{transform:translateX(-100%)}
+#l1 span[data-g][data-r]::after{transform:none}
 #l2{font-size:15px;color:#8a8a8a;line-height:1.5;min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #l1 .d{color:var(--red)}
 #l1 [data-v]{text-decoration:underline dotted #9a9a9a 2px;text-underline-offset:6px}
@@ -90,6 +103,9 @@ textarea{width:100%;min-height:9em;font:inherit;font-size:16px;border-radius:14p
 .list{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
 .list li{display:flex;gap:6px}
 .list li.sel .grow{background:var(--ink);color:#fff}
+.list li.tk{flex-wrap:wrap}
+.list li.tk .grow{flex:1 1 100%}
+.list li.tk .ic{flex:1 1 0;padding:0 4px;font-size:14px;white-space:nowrap}
 .grow{flex:1;justify-content:flex-start;text-align:left;padding:8px 12px;line-height:1.35;overflow:hidden}
 .grow span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tq{display:block;font-size:11px;color:var(--red);white-space:normal}
@@ -141,7 +157,7 @@ progress{width:100%;accent-color:var(--ink)}
   <button id="bSet" aria-label="設定"></button>
 </header>
 <div id="ytBox" hidden><div id="ytPlayer"></div></div>
-<main id="stage">
+<main>
   <canvas id="cv"></canvas>
   <div id="empty">
     <h1>歌って、見て、直す。</h1>
@@ -152,7 +168,7 @@ progress{width:100%;accent-color:var(--ink)}
   <section id="info" aria-live="off"><b id="tgt" aria-label="お手本の音">–</b><b id="you" aria-label="あなたの音">–</b><span id="cent"></span></section>
   <button id="score" hidden aria-label="分析を見る"><div id="scoreRow"><small>一致率</small><b id="scoreV"></b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M9 6l6 6-6 6"/></svg></div><div id="techV"></div></button>
 </main>
-<div id="lyr" hidden><div id="l1"></div><div id="l2"></div></div>
+<div id="lyr" hidden><div id="l1"></div><div id="l2"></div><div id="lgd" hidden><span>お手本の目印 <b>V</b>息継ぎ <b>ー</b>伸ばす <b>↑↓</b>跳躍 <b>▲</b>高音</span><span class="r">あなたの歌 <b>〰</b>ビブラート <b>↗</b>しゃくり <b>↘</b>フォール <b>∧</b>こぶし <b>ー</b>ロングトーン</span></div></div>
 <canvas id="ov" aria-label="曲全体。タップで移動"></canvas>
 <div id="times"><span id="tNow">0:00</span><span id="weak"></span><span id="tDur">0:00</span></div>
 <div id="loopRow">
@@ -515,7 +531,7 @@ function weakSpots(b){
 
 function computeR(){
   const r = song.rec;
-  song.R = (r.ref || []).map(n => ({s: n.s + (r.refShift || 0), e: n.e + (r.refShift || 0), m: n.m + (r.refKey || 0)}));
+  song.R = (r.ref || []).map(n => ({s: n.s + (r.refShift || 0), e: n.e + (r.refShift || 0), m: n.m + (r.refKey || 0), sc: n.sc}));
   if (song.R.length){ const ms = song.R.map(n => n.m).sort((a, b) => a - b), q = k => ms[Math.min(ms.length - 1, Math.max(0, Math.round(k * (ms.length - 1))))]; let lo = q(.02) - 2, hi = q(.98) + 2; while (hi - lo < 14){ lo--; hi++; } song.range = [lo, hi]; }
   else song.range = [48, 76];
   buildG();
@@ -730,6 +746,7 @@ async function addYT(url, name){
   toast('YouTube の曲を追加しました');
 }
 async function addSong(file){
+  if (/\.json$/i.test(file.name) || file.type === 'application/json') return importPack(file);
   ac(); busy('読み込み中…');
   const data = await file.arrayBuffer();
   let buf; try { buf = await decode(data.slice(0)); } catch { busy(); return toast('このファイル形式は読み込めません'); }
@@ -740,6 +757,23 @@ async function addSong(file){
   await extractFrom(buf, '曲から自動抽出');
   if (rec.lyr) toast('ファイルに入っていた歌詞を表示します');
   renderSongs();
+}
+// MulmoClaude で作った曲パック：伴奏・お手本の音符・時刻つき歌詞をまとめた1ファイル
+async function importPack(file){
+  ac(); busy('曲パックを読み込み中…');
+  let p; try { p = JSON.parse(await file.text()); } catch { busy(); return toast('曲パックを読めませんでした'); }
+  if (p?.kind !== 'karaoke-pack' || !p.audio?.b64){ busy(); return toast('曲パックの形式ではありません'); }
+  const bin = atob(p.audio.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const data = u8.buffer;
+  let buf; try { buf = await decode(data.slice(0)); } catch { busy(); return toast('曲パックの音声を再生できません'); }
+  let list = []; try { list = await all('songs'); } catch {}
+  const old = list.find(s => s.packId && s.packId === p.id);
+  // 同じ曲のパックを読み直した時は、テイクを残したまま中身だけ入れ替える
+  const rec = {...(old || {}), id: old?.id || String(Date.now()), name: p.name, data, created: old?.created || Date.now(), ref: p.ref || [], refShift: 0, refKey: 0, refName: 'MulmoClaude', lyr: p.lyr || old?.lyr || '', packId: p.id, packMade: p.made};
+  try { await put('songs', rec); } catch { busy(); return toast('保存できませんでした（容量不足かもしれません）'); }
+  await openSong(rec, buf);
+  busy(); renderSongs();
+  toast(`${old ? '更新' : '追加'}しました：お手本 ${rec.ref.length} 音${rec.lyr ? '・歌詞つき' : ''}`, 4000);
 }
 let saveT;
 function saveSong(){ clearTimeout(saveT); saveT = setTimeout(() => put('songs', song.rec).catch(() => {}), 400); }
@@ -785,8 +819,8 @@ function vowelRuns(ch){
   flush();
   return out;
 }
-const HINT = {br: 'V', long: 'のばす', up: '跳躍↑', dn: '跳躍↓', hi: '高音'};
-const HINT_TIP = {br: 'ここで息を吸う', long: '息の量を一定に。最後にビブラートを', up: '上の音を先に頭で鳴らしてから跳ぶ', dn: '落ちすぎないよう下の音を狙う', hi: '喉を締めず、口を縦に開ける'};
+const HINT = {br: 'V', long: 'ー', up: '↑', dn: '↓', hi: '▲'};
+const TSYM = {vib: '〰', shak: '↗', fall: '↘', kob: '∧', long: 'ー'};
 function buildG(){
   const R = song?.R || [], G = [];
   if (R.length){
@@ -893,11 +927,12 @@ function buildL(){
     const s = l.t, nx = k + 1 < ls.length ? ls[k + 1].t : D;
     const notes = spans ? R.slice(spans[k][0], spans[k][1]) : R.filter(n => n.s >= s - .25 && n.s < nx - .25);
     let acc = 0; const ch = [...l.x].map(c => { const w = cw(c), o = {c, w, b: acc}; acc += w; return o; });
-    const C = acc || 1, N = notes.length, lab = new Array(N).fill('');
+    const C = acc || 1, N = notes.length, lab = new Array(N).fill(''), nc = new Array(N).fill(-1);
     let last = -1;
-    for (const o of ch){ if (!N) break; if (o.w){ last = Math.min(N - 1, Math.floor(o.b / C * N + 1e-6)); lab[last] += o.c; } else if (last >= 0 && (SMALL.includes(o.c) || o.c === 'ー')) lab[last] += o.c; }
+    ch.forEach((o, k) => { if (!N) return; if (o.w){ last = Math.min(N - 1, Math.floor(o.b / C * N + 1e-6)); lab[last] += o.c; if (nc[last] < 0) nc[last] = k; } else if (last >= 0 && (SMALL.includes(o.c) || o.c === 'ー')) lab[last] += o.c; });
+    for (let j = 1; j < N; j++) if (nc[j] < 0) nc[j] = nc[j - 1];
     const end = N ? notes[N - 1].e : Math.min(nx, s + Math.max(1.5, C * .3));
-    return {s, nx, end, x: l.x, ch, C, notes, lab, vr: vowelRuns(ch)};
+    return {s, nx, end, x: l.x, ch, C, notes, lab, nc, vr: vowelRuns(ch)};
   });
 }
 // 行の中で今どこまで歌ったか（音符が鳴っている間だけ進む）
@@ -925,15 +960,45 @@ function fitL1(){ const e = $('l1'); e.style.fontSize = ''; if (e.scrollWidth > 
 function drawLyr(){
   const el = $('lyr');
   if (tap){ el.hidden = false; const s = tap.ls[tap.i]?.x || ''; if ($('l1').textContent !== s){ $('l1').textContent = s; fitL1(); } $('l2').textContent = tap.ls[tap.i + 1]?.x || ''; lyrKey = ''; return; }
-  if (!song?.L){ el.hidden = true; return; }
-  el.hidden = false;
+  if (!song?.L){ el.hidden = true; document.body.classList.remove('hasLyr'); return; }
+  el.hidden = false; document.body.classList.add('hasLyr'); $('lgd').hidden = !P.hint && !(live?.tech?.length || take?.tech?.length);
   const t = pos, i = lyrIdx(t), L = song.L[i], N = song.L[i + 1], key = i + '|' + L.x;
-  if (key !== lyrKey){ lyrKey = key; $('l1').innerHTML = L.ch.map((o, k) => `<span${P.hint && L.vr[k] ? ' data-v' : ''}>${esc(o.c)}</span>`).join(''); $('l2').textContent = N ? N.x : ''; fitL1(); }
-  const f = charFill(L, t < L.s - .3 ? 0 : lineProg(L, t)), sp = $('l1').children;
+  if (key !== lyrKey){ lyrKey = key; markKey = ''; $('l1').innerHTML = L.ch.map((o, k) => `<span${P.hint && L.vr[k] ? ' data-v' : ''}>${esc(o.c)}</span>`).join(''); $('l2').textContent = N ? N.x : ''; fitL1(); }
+  const sp = $('l1').children;
+  marks(L, sp);
+  const f = charFill(L, t < L.s - .3 ? 0 : lineProg(L, t));
   for (let k = 0; k < sp.length; k++){
     const v = f[k], s = sp[k], c = v >= 1 ? 'd' : v <= 0 ? '' : 'p';
     if (s.className !== c) s.className = c;
     if (c === 'p') s.style.setProperty('--f', (v * 100).toFixed(1) + '%');
+  }
+}
+// 字の下の記号：灰色＝お手本から出した目印、赤＝自分の歌で出たテクニック
+let markKey = '';
+function charAt(L, t){
+  const N = L.notes.length; if (!N) return -1;
+  let j = -1; for (let i = 0; i < N; i++){ if (L.notes[i].s - .12 <= t) j = i; else break; }
+  return j < 0 ? -1 : L.nc[j];
+}
+function marks(L, sp){
+  const evs = (live && live.pts.length ? live.tech : take?.tech) || [];
+  const key = lyrKey + '|' + P.hint + '|' + evs.length + '|' + (take?.id || '');
+  if (key === markKey) return; markKey = key;
+  const g = [], r = [];
+  if (P.hint) for (const e of song.G || []){
+    if (e.t < L.s - .2 || e.t >= L.nx - .2) continue;
+    const k = charAt(L, e.t); if (k < 0) continue;
+    if (e.k === 'br' && k <= 0) continue; // 行の頭の息継ぎは当たり前なので書かない
+    g[k] = (g[k] || '') + HINT[e.k];
+  }
+  for (const e of evs){
+    if (e.t < L.s - .2 || e.t >= L.nx - .2) continue;
+    const k = charAt(L, e.t); if (k < 0) continue;
+    if (!(r[k] || '').includes(TSYM[e.k])) r[k] = (r[k] || '') + TSYM[e.k];
+  }
+  for (let k = 0; k < sp.length; k++){
+    if (g[k]) sp[k].dataset.g = g[k]; else delete sp[k].dataset.g;
+    if (r[k]) sp[k].dataset.r = r[k]; else delete sp[k].dataset.r;
   }
 }
 // MP4 / M4A に埋め込まれた歌詞（©lyr）を読む
@@ -1000,7 +1065,10 @@ function analyze(p){
       const ix = span(n.s + .06, n.e), cov = ix.length / Math.max(1, (n.e - n.s - .06) * 40);
       if (ix.length < 3){ NS.push({n, i, sung: false}); continue; }
       const ds = ix.map(k => (fold(M[k], n.m) - n.m) * 100), med = median(ds);
-      const on = T[span(n.s - .15, n.e)[0]], on0 = T[span(n.s - .4, n.e)[0]];
+      const on = T[span(n.s - .15, n.e)[0]];
+      // 歌い出し：音符の高さ（±1.5半音）に合った声が3点続いた所。手前の息や子音は数えない
+      const iw = span(n.s - .4, n.e), near = k => k < M.length && T[k] - T[iw[0]] < 9 && Math.abs(fold(M[k], n.m) - n.m) < 1.5;
+      const st = iw.find((k, j) => near(k) && iw[j + 2] != null && near(iw[j + 1]) && near(iw[j + 2]) && T[iw[j + 2]] - T[k] < .15), on0 = st != null ? T[st] : null;
       const head = on != null ? span(on, on + .06).map(k => (fold(M[k], n.m) - n.m) * 100) : [];
       NS.push({n, i, sung: true, cov, med, ds, head: head.length ? head.reduce((x, y) => x + y, 0) / head.length : null, on: on0 != null ? on0 - n.s : null});
     }
@@ -1017,7 +1085,7 @@ function analyze(p){
       if (H.length >= 3){ const hb = median(H.map(x => x.med)); const w = H.slice().sort((a, b) => a.med - b.med)[0]; add('高音', hb - mid <= -25 || hb <= -40 ? 2 : hb - mid <= -12 || hb <= -25 ? 1 : 0, hb - mid <= -12 ? `高い音でさらに ${Math.round(-(hb - mid))}¢ 下がりがち` : hb <= -25 ? `高い音が低め（${Math.round(hb)}¢）` : '高い音も安定', '高音は喉を上げず、息のスピードで出す。リップロールで高音の通り道を作る', w.n.s); }
       if (Lo.length >= 3){ const lb = median(Lo.map(x => x.med)); if (Math.abs(lb - mid) >= 25) add('低音', 1, `低い音で${lb < mid ? '下がり' : '上ずり'}がち（${lb - mid > 0 ? '+' : ''}${Math.round(lb - mid)}¢）`, '低音は響きを胸に落とす。音量を無理に出さない', Lo[0].n.s); }
       // 音の入り（アタック）
-      const A = S.filter(x => x.head != null && (x.i === 0 || x.n.s - R[x.i - 1].e > .1 || Math.abs(x.n.m - R[x.i - 1].m) >= 3));
+      const A = S.filter(x => x.head != null && !x.n.sc && (x.i === 0 || x.n.s - R[x.i - 1].e > .1 || Math.abs(x.n.m - R[x.i - 1].m) >= 3));
       if (A.length >= 3){ const low = A.filter(x => x.head - x.med <= -50), fr = low.length / A.length; const w = A.slice().sort((a, b) => (a.head - a.med) - (b.head - b.med))[0];
         add('音の入り', fr >= .4 ? 2 : fr >= .2 ? 1 : 0, fr >= .2 ? `出だしの ${Math.round(fr * 100)}% が下から入っている` : '出だしから狙った高さに入れている', fr >= .2 ? 'しゃくりは「わざと」使う所だけに。音の頭を真上から当てる練習を' : 'しゃくりを入れる所は意図して使えるとさらに表情が出る', w.n.s); }
       // リズム（歌い出し）
@@ -1127,35 +1195,24 @@ function drawMain(){
     }
   }
   g.globalAlpha = 1;
-  // 歌い方のヒント（上の帯）
-  if (P.hint && song.G){
-    g.font = '700 11px "Noto Sans JP",system-ui'; g.textBaseline = 'top'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.lineJoin = 'round';
-    for (const e of song.G){
-      if ((e.e ?? e.t) < x0 || e.t > x1) continue;
-      const x = X(e.t), near = e.t - t > -.3 && e.t - t < 1.2;
-      if (e.k === 'br'){ g.fillStyle = near ? '#e60012' : '#999'; g.font = '900 15px "Noto Sans JP",system-ui'; g.strokeText('V', x - 12, 4); g.fillText('V', x - 12, 4); g.font = '700 11px "Noto Sans JP",system-ui'; continue; }
-      const y = Math.max(22, Y(e.m) - rh * 1.6 - 12);
-      if (e.k === 'long'){ g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x, Y(e.m) + rh * .5, X(e.e) - x, 2); }
-      g.fillStyle = near ? '#111' : '#8a8a8a'; g.strokeText(HINT[e.k], x, y); g.fillText(HINT[e.k], x, y);
+  // 歌詞がない時だけ、記号を音符の上に小さく出す（歌詞がある時は歌詞の下に出す）
+  if (!song.L){
+    g.font = '900 13px "Noto Sans JP",system-ui'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.lineJoin = 'round';
+    if (P.hint) for (const e of song.G || []){
+      if (e.t < x0 || e.t > x1) continue;
+      const r = refAt(e.t + .06) ?? e.m; if (r == null) continue;
+      const x = X(e.t), y = Y(r) - rh * .45 - 1;
+      g.fillStyle = '#9a9a9a'; g.strokeText(HINT[e.k], x - (e.k === 'br' ? 10 : 0), y); g.fillText(HINT[e.k], x - (e.k === 'br' ? 10 : 0), y);
     }
-    // 今のヒントの説明を左上に
-    const nx = song.G.find(e => e.k !== 'br' && e.t - t > -.2 && e.t - t < 1.2);
-    if (nx){ const s = HINT_TIP[nx.k]; g.font = '700 12px "Noto Sans JP",system-ui'; const w2 = g.measureText(s).width; g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(6, h - 24, w2 + 12, 20); g.fillStyle = '#111'; g.textBaseline = 'middle'; g.fillText(s, 12, h - 14); }
-    g.textBaseline = 'middle';
-  }
-  // テクニックの印
-  g.font = '700 11px "Noto Sans JP",system-ui'; g.textBaseline = 'top'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.lineJoin = 'round';
-  for (const evs of [live && live.pts.length ? live.tech : take?.tech]){
-    for (const e of evs || []){
-      if ((e.e ?? e.t) < x0 || e.t > x1) continue;
+    g.textBaseline = 'top';
+    for (const e of (live && live.pts.length ? live.tech : take?.tech) || []){
+      if (e.t < x0 || e.t > x1) continue;
       let m = e.m; const r = refAt(e.t);
       if (P.fold){ if (r != null) m -= 12 * Math.round((m - r) / 12); else { while (m > hi) m -= 12; while (m < lo) m += 12; } }
-      const x = X(e.t), y = Math.max(2, Math.min(h - 16, Y(m) + 8));
-      if (e.e != null){ g.fillStyle = 'rgba(230,0,18,.55)'; g.fillRect(x, y - 3, Math.max(2, X(e.e) - x), 2); }
-      g.strokeText(TECH[e.k], x, y); g.fillStyle = '#e60012'; g.fillText(TECH[e.k], x, y);
+      const x = X(e.t), y = Math.max(2, Math.min(h - 16, Y(r ?? m) + rh * .45 + 1));
+      g.fillStyle = '#e60012'; g.strokeText(TSYM[e.k], x, y); g.fillText(TSYM[e.k], x, y);
     }
   }
-  g.textBaseline = 'middle';
   // 再生位置
   g.font = '700 11px "Noto Sans JP",system-ui'; g.textBaseline = 'middle';
   for (const [m, y] of oct){ const s = nn(m), lw = g.measureText(s).width; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(2, y - 7, lw + 4, 14); g.fillStyle = '#111'; g.fillText(s, 4, y); }
@@ -1193,7 +1250,7 @@ function info(){
   if (m != null && r != null){ const d = Math.round((m - r) * 100); c.textContent = Math.abs(d) <= 50 ? 'OK' : (d > 0 ? `↑ ${d}¢` : `↓ ${-d}¢`); c.style.color = $('you').style.color = COLOR(d / 100); }
   else { c.textContent = ''; $('you').style.color = ''; }
   const sc = live && live.pts.length ? scoreOf(bins(live.pts)) : take?.score;
-  const ts = techStr(techCount(live && live.pts.length ? live.tech : take?.tech));
+  const tc = techCount(live && live.pts.length ? live.tech : take?.tech), ts = Object.keys(TSYM).filter(k => tc[k]).map(k => TSYM[k] + tc[k]).join(' ');
   $('score').hidden = sc == null && !ts; $('scoreRow').hidden = sc == null; $('scoreV').textContent = sc == null ? '' : sc + '%'; $('techV').textContent = ts;
   $('tNow').textContent = fmt(t);
 }
@@ -1294,7 +1351,8 @@ async function renderSongs(){
   const r = song?.rec;
   $('sheetBody').innerHTML = `
   <h2>曲</h2>
-  <label class="btn pri">${I.plus}音声ファイル<input type="file" id="fSong" accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.m4v,.wav,.aac" hidden></label>
+  <label class="btn pri">${I.plus}音声ファイル<input type="file" id="fSong" accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.m4v,.wav,.aac,.json,application/json" hidden></label>
+  <p class="mute">MulmoClaude で作った曲パック（.karaoke.json）もここから読み込めます</p>
   <div class="ytadd"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTube の URL" aria-label="YouTube の URL"><button id="ytAddBtn" aria-label="追加">${I.plus}</button></div>
   <ul class="list">${list.map(s => `<li class="${s.id === r?.id ? 'sel' : ''}"><button class="grow" data-open="${esc(s.id)}">${s.yt ? '<small class="yt">YouTube</small>' : ''}<span class="n">${esc(s.name)}</span></button><button class="ic" data-delsong="${esc(s.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}</ul>
   ${r ? `
@@ -1325,8 +1383,8 @@ async function renderTakes(){
   <h2>テイク</h2>
   <ul class="list">
     <li class="${take ? '' : 'sel'}"><button class="grow" data-take="">伴奏のみ</button></li>
-    ${list.map(t => `<li class="${take?.id === t.id ? 'sel' : ''}"><button class="grow" data-take="${esc(t.id)}"><span class="n">${d(t.created)}　${fmt(t.start)}–${fmt(t.end)}${techStr(t.tech) ? `<small class="tq">${techStr(t.tech)}</small>` : ''}</span><span class="sc">${t.score == null ? '' : t.score + '%'}</span></button>
-      <button class="ic" data-ana-take="${esc(t.id)}">分析</button><button class="ic" data-asref="${esc(t.id)}">お手本に</button><button class="ic" data-export="${esc(t.id)}" aria-label="書き出し">${I.save}</button><button class="ic" data-deltake="${esc(t.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}
+    ${list.map(t => `<li class="tk${take?.id === t.id ? ' sel' : ''}"><button class="grow" data-take="${esc(t.id)}"><span class="n">${d(t.created)}　${fmt(t.start)}–${fmt(t.end)}${techStr(t.tech) ? `<small class="tq">${techStr(t.tech)}</small>` : ''}</span><span class="sc">${t.score == null ? '' : t.score + '%'}</span></button>
+      <button class="ic" data-ana-take="${esc(t.id)}">分析</button><button class="ic" data-asref="${esc(t.id)}">お手本に</button><button class="ic" data-mc="${esc(t.id)}" aria-label="講評用に書き出し">講評</button><button class="ic" data-export="${esc(t.id)}" aria-label="書き出し">${I.save}</button><button class="ic" data-deltake="${esc(t.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}
   </ul>`;
 }
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1399,6 +1457,7 @@ $('sheetBody').addEventListener('click', async e => {
   if (ds.goto != null){ const s0 = +ds.goto; closeSheet(); stop(); A = Math.max(0, s0 - 1); B = Math.min(dur(), s0 + 4); loopOn = true; pos = A; ui(); toast(`${fmt(A)}〜${fmt(B)} をくり返します`); }
   if (ds.anaTake){ const t = await get('takes', ds.anaTake); if (t){ selectTake(t); openSheet('ana'); } }
   if (ds.export){ const t = await get('takes', ds.export); if (t) exportTake(t); }
+  if (ds.mc){ const t = await get('takes', ds.mc); if (t) exportForReview(t); }
   if (ds.deltake && arm('t' + ds.deltake)){ await del('takes', ds.deltake); if (take?.id === ds.deltake) selectTake(null); renderTakes(); }
 });
 
@@ -1417,6 +1476,18 @@ async function exportTake(t){
     readyFile = new File([wav(r)], `${song.name}_${stamp}${song.buf ? '' : '_声のみ'}.wav`, {type: 'audio/wav'});
     busy(); $('readyName').textContent = readyFile.name; $('ready').hidden = false;
   } catch { busy(); toast('書き出しに失敗しました'); }
+}
+// MulmoClaude に講評してもらう用：音程の動き（時刻と高さ）だけを小さな JSON にする
+function exportForReview(t){
+  const p = new Float32Array(t.pts), pts = new Array(p.length);
+  for (let i = 0; i < p.length; i += 2){ pts[i] = Math.round(p[i] * 1000) / 1000; pts[i + 1] = Math.round(p[i + 1] * 100) / 100; }
+  const r = song.rec, o = {kind: 'karaoke-take', v: 1, song: song.name, packId: r.packId || null, created: t.created, start: t.start, end: t.end, lat: P.lat, tune: P.tune, refShift: r.refShift || 0, refKey: r.refKey || 0, score: t.score, pts};
+  // お手本（調整前の値）と歌詞も入れておく。Mac に曲パックの作業データがなくても講評できるように
+  o.ref = r.ref || []; o.lyr = r.lyr || '';
+  const x = new Date(t.created), stamp = `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}_${String(x.getHours()).padStart(2, '0')}${String(x.getMinutes()).padStart(2, '0')}`;
+  readyFile = new File([JSON.stringify(o)], `${song.name}_${stamp}.take.json`, {type: 'application/json'});
+  $('readyName').textContent = '「保存・共有」→「"ファイル"に保存」で Google Drive の「カラオケ練習」に入れて、MulmoClaude に「最新のテイクを講評して」と頼んでください';
+  $('ready').hidden = false;
 }
 $('bShare').onclick = async () => {
   const f = readyFile; if (!f) return;
