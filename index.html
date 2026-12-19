@@ -19,6 +19,12 @@ button:focus-visible,.btn:focus-within,input:focus-visible{outline:2px solid var
 button:active{transform:scale(.97)}
 button.on{background:#3a2f6e;border-color:#7d6fe0}
 header{display:flex;gap:8px;padding:10px 12px 6px;align-items:center}
+#ytBox{margin:0 8px 6px;height:200px;min-height:200px;border-radius:12px;overflow:hidden;background:#000}
+#ytBox iframe{width:100%;height:100%;border:0;display:block}
+#noref{position:absolute;left:12px;right:12px;bottom:10px;margin:0;padding:8px 12px;border-radius:10px;background:#0009;color:var(--mute);font-size:13px;pointer-events:none}
+.ytadd{display:flex;gap:8px;margin:10px 0}
+.ytadd input{flex:1;font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px}
+small.yt{background:#c4302b;color:#fff;border-radius:6px;padding:1px 6px;margin-right:8px;font-size:11px}
 #bSong{flex:1;justify-content:flex-start;font-weight:800;font-size:17px;background:none;border:0;padding:0 4px;overflow:hidden}
 #songName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{font-size:14px;padding:0 12px}
@@ -48,7 +54,7 @@ main{flex:1;position:relative;margin:0 8px;border-radius:16px;overflow:hidden;ba
 #bRec{color:#fff}
 #bRec.on{background:var(--rec);border-color:var(--rec)}
 #sheet{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end}
-#empty[hidden],#sheet[hidden],#busy[hidden],#ready[hidden]{display:none}
+#ytBox[hidden],#noref[hidden],#empty[hidden],#sheet[hidden],#busy[hidden],#ready[hidden]{display:none}
 .scrim{position:absolute;inset:0;background:rgba(5,3,15,.6)}
 .panel{position:relative;background:var(--bg);border-top:1px solid var(--line);border-radius:20px 20px 0 0;max-height:85dvh;overflow:auto;padding:12px 16px calc(20px + env(safe-area-inset-bottom));user-select:text;-webkit-user-select:text}
 #sheetClose{position:sticky;top:0;float:right;z-index:1}
@@ -86,11 +92,13 @@ progress{width:100%;accent-color:var(--hit)}
   <button id="bTakes" class="pill">テイク</button>
   <button id="bSet" class="pill">設定</button>
 </header>
+<div id="ytBox" hidden><div id="ytPlayer"></div></div>
 <main id="stage">
   <canvas id="cv"></canvas>
+  <p id="noref" hidden>お手本メロディがまだありません。一度歌って「テイク」画面で「お手本に」を押すと、音程バーが出ます。</p>
   <div id="empty">
     <h1>歌って、見て、<br>直す。</h1>
-    <p>練習したい曲の音声ファイル（mp3・m4a・wav）を追加すると、お手本メロディを自動で取り出して、歌声の音程をリアルタイムで重ねて表示します。</p>
+    <p>練習したい曲の音声ファイル（mp3・m4a・wav）か、YouTube のカラオケ動画の URL を追加すると、歌声の音程をリアルタイムで重ねて表示します。</p>
     <button class="pri" id="bEmptyAdd">曲を追加する</button>
     <p>イヤホン（できれば有線）で聴くと、伴奏を拾わずに正確に測れます。</p>
   </div>
@@ -253,7 +261,57 @@ function ac(){
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
   return ctx;
 }
-function applyVol(){ if (!ctx) return; gM.gain.value = P.music; gV.gain.value = P.voice * (take?.norm || 1); gG.gain.value = P.guide; }
+function applyVol(){
+  try { yt?.setVolume?.(Math.round(Math.min(1, P.music) * 100)); } catch {}
+  if (!ctx) return; gM.gain.value = P.music; gV.gain.value = P.voice * (take?.norm || 1); gG.gain.value = P.guide;
+}
+
+/* ---------- YouTube（埋め込み再生を伴奏に使う） ---------- */
+let yt = null, ytApi = null, ytState = -1, ytAnchor = null, ytSeekT = 0;
+const ytId = s => { s = String(s || '').trim(); const m = s.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : null); };
+function loadYT(){
+  return ytApi ??= new Promise((res, rej) => {
+    window.onYouTubeIframeAPIReady = res;
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = rej; document.head.append(s);
+  });
+}
+async function showYT(id){
+  $('ytBox').hidden = false;
+  try { await loadYT(); } catch { toast('YouTube を読み込めませんでした'); return; }
+  if (yt){ yt.cueVideoById(id); return; }
+  await new Promise(res => {
+    yt = new YT.Player('ytPlayer', {
+      host: 'https://www.youtube-nocookie.com', videoId: id,
+      playerVars: {playsinline: 1, controls: 0, rel: 0, disablekb: 1, fs: 0, iv_load_policy: 3},
+      events: {onReady: () => { applyVol(); ytDur(); res(); }, onStateChange: onYT, onError: e => toast('この動画は再生できません（埋め込み禁止など）: ' + e.data)}
+    });
+  });
+}
+function hideYT(){ $('ytBox').hidden = true; try { yt?.stopVideo(); } catch {} }
+function ytDur(){
+  try {
+    const d = yt.getDuration(); if (song?.yt && d > 0 && Math.abs((song.dur || 0) - d) > .5){ song.dur = d; song.rec.dur = d; saveSong(); refreshTake(); ui(); }
+    const ti = yt.getVideoData?.().title; if (song?.yt && ti && song.rec.autoName){ song.rec.name = song.name = ti; song.rec.autoName = false; saveSong(); ui(); }
+  } catch {}
+}
+function onYT(e){
+  ytState = e.data; ytDur();
+  if (!playing || !song?.yt) return;
+  if (e.data === 1) ytAnchorNow();
+  else if (e.data === 3){ if (ytAnchor){ t0s = now(); ytAnchor = null; } }
+  else if ((e.data === 2 || e.data === 0) && performance.now() - ytSeekT > 800) stop(); // 自分で止めた直後の通知は無視
+}
+// YouTube の再生位置と AudioContext の時計を結びつける（ガイド音・自分の声もここで合わせ直す）
+function ytAnchorNow(){
+  if (!ctx || !yt) return;
+  ytAnchor = {yt: yt.getCurrentTime(), c: ctx.currentTime};
+  for (const n of [osc, srcV]){ try { n && n.stop(); } catch {} }
+  osc = srcV = null;
+  const T = ctx.currentTime + .03, st = now() + .03;
+  guide(T, st);
+  if (take && !rec) voice(T, st);
+}
+function songAt(c){ if (song?.yt) return ytAnchor ? ytAnchor.yt + (c - ytAnchor.c) : null; return t0s + (c - t0c); }
 const decode = ab => new Promise((res, rej) => ac().decodeAudioData(ab, res, rej));
 
 let song = null;      // {rec, name, buf, R, range}
@@ -263,8 +321,8 @@ let A = null, B = null, loopOn = false;
 let live = null;      // 再生中の歌声 {pts:[], chunks, n, cap0, t0}
 let cur = null;       // 最新の検出 {m, at}
 let wake = null;
-const now = () => playing ? t0s + (ctx.currentTime - t0c) : pos;
-const dur = () => song ? song.buf.duration : 0;
+const now = () => !playing ? pos : song?.yt ? (ytAnchor ? ytAnchor.yt + (ctx.currentTime - ytAnchor.c) : t0s) : t0s + (ctx.currentTime - t0c);
+const dur = () => song ? (song.buf ? song.buf.duration : song.dur || 0) : 0;
 
 function refAt(t){
   const R = song?.R; if (!R) return null;
@@ -295,7 +353,7 @@ function computeR(){
   else song.range = [48, 76];
   refreshTake();
 }
-function refreshTake(){ if (take){ take.bins = bins(take.P); take.score = scoreOf(take.bins); } renderWeak(); }
+function refreshTake(){ if (song && $('noref')) $('noref').hidden = !!song.R?.length; if (take){ take.bins = bins(take.P); take.score = scoreOf(take.bins); } renderWeak(); }
 
 /* 再生 */
 function startFrom(){
@@ -305,29 +363,55 @@ function startFrom(){
   if (s > .3 && P.pre) s = Math.max(0, s - P.pre);
   return s;
 }
+function voice(T, s){
+  const off = s - (take.t0 - P.lat);
+  srcV = ctx.createBufferSource(); srcV.buffer = take.buf; srcV.connect(gV);
+  if (off < 0) srcV.start(T - off, 0); else if (off < take.buf.duration) srcV.start(T, off);
+}
+function ytSeek(s){
+  // 再生したまま位置だけ動かす（iPhone で一時停止→再開をスクリプトからすると止められることがあるため）
+  t0s = s; pos = s; ytAnchor = null; ytSeekT = performance.now();
+  yt.seekTo(s, true); yt.playVideo();
+}
 async function start(recording, from){
   if (!song) return openSheet('songs');
   ac();
-  if (recording && !proc && !await openMic()) return;
   if (playing) stop();
-  const s = from ?? startFrom(), T = ctx.currentTime + .08;
-  srcM = ctx.createBufferSource(); srcM.buffer = song.buf; srcM.connect(gM); srcM.start(T, s);
-  t0c = T; t0s = s; playing = true; rec = recording; pos = s;
-  guide(T, s);
-  if (take && !recording){
-    const off = s - (take.t0 - P.lat);
-    srcV = ctx.createBufferSource(); srcV.buffer = take.buf; srcV.connect(gV);
-    if (off < 0) srcV.start(T - off, 0); else if (off < take.buf.duration) srcV.start(T, off);
+  const s = from ?? startFrom();
+  if (song.yt){
+    if (!yt) return toast('動画を準備しています。少し待ってから押してください');
+    ytSeek(s); // タップの直後に呼ぶ必要がある（自動再生の制限）
   }
+  if (recording && !proc && !await openMic()){ if (song.yt) yt.pauseVideo(); return; }
+  playing = true; rec = recording; pos = s;
+  if (!song.yt){
+    const T = ctx.currentTime + .08;
+    srcM = ctx.createBufferSource(); srcM.buffer = song.buf; srcM.connect(gM); srcM.start(T, s);
+    t0c = T; t0s = s;
+    guide(T, s);
+    if (take && !recording) voice(T, s);
+  } else if (ytState === 1 && performance.now() - ytSeekT > 400) ytAnchorNow();
   live = proc ? {pts: [], chunks: [], n: 0, cap0: null, t0: 0} : null;
   try { wake = await navigator.wakeLock?.request('screen'); } catch {}
   ui();
 }
+// 区間ループの折り返し
+function loopBack(){
+  const s = Math.max(0, A - P.pre);
+  if (!song.yt){ const r = rec; stop(); pos = A; start(r); return; }
+  const r = rec;
+  if (r && live){ rec = false; saveTake(live); }
+  for (const n of [osc, srcV]){ try { n && n.stop(); } catch {} }
+  osc = srcV = null;
+  rec = r; live = proc ? {pts: [], chunks: [], n: 0, cap0: null, t0: 0} : null;
+  ytSeek(s);
+}
 function stop(){
   if (!playing) return;
-  pos = Math.min(now(), dur());
+  pos = Math.min(now(), dur() || 1e9);
   for (const n of [srcM, srcV, osc]){ try { n && n.stop(); } catch {} }
   srcM = srcV = osc = null; playing = false;
+  if (song?.yt){ ytAnchor = null; ytState = -2; try { yt.pauseVideo(); } catch {} }
   const lv = live, wasRec = rec; rec = false;
   if (wasRec && lv) saveTake(lv);
   else if (lv && lv.pts.length) live = lv; // 録音なしで歌った軌跡は表示だけ残す
@@ -388,10 +472,12 @@ function onAudio(e){
   cur = m ? {m, at: performance.now()} : cur;
   if (playing && live){
     if (rec){
-      if (live.cap0 == null){ live.cap0 = ctx.currentTime - x.length / sr; live.t0 = t0s + (live.cap0 - t0c); }
-      live.chunks.push(Float32Array.from(x)); live.n += x.length;
+      const c0 = ctx.currentTime - x.length / sr, sa = songAt(c0);
+      if (live.cap0 == null && sa != null){ live.cap0 = c0; live.t0 = sa; }
+      if (live.cap0 != null){ live.chunks.push(Float32Array.from(x)); live.n += x.length; }
     }
-    if (m) live.pts.push(t0s + (tc - t0c), m);
+    const st = songAt(tc);
+    if (m && st != null && (!rec || live.cap0 != null)) live.pts.push(st, m);
   }
 }
 
@@ -424,12 +510,26 @@ function selectTake(t, keep){
 /* ---------- 曲 ---------- */
 async function openSong(rec, buf){
   stop();
-  try { song = {rec, name: rec.name, buf: buf || await decode(rec.data.slice(0))}; }
-  catch { song = null; toast('曲を読み込めませんでした'); ui(); return; }
+  if (rec.yt){ song = {rec, name: rec.name, yt: rec.yt, buf: null, dur: rec.dur || 0}; showYT(rec.yt); }
+  else {
+    hideYT();
+    try { song = {rec, name: rec.name, buf: buf || await decode(rec.data.slice(0))}; }
+    catch { song = null; toast('曲を読み込めませんでした'); ui(); return; }
+  }
   pos = 0; A = B = null; loopOn = false; take = null; live = null;
   computeR();
   try { localStorage.setItem('kp-last', rec.id); } catch {}
   ui();
+}
+async function addYT(url, name){
+  const id = ytId(url); if (!id) return toast('YouTube の URL を読み取れませんでした');
+  let list = []; try { list = await all('songs'); } catch {}
+  const ex = list.find(s => s.yt === id);
+  if (ex){ await openSong(ex); return; }
+  const rec = {id: String(Date.now()), name: name || 'YouTube の曲', autoName: !name, yt: id, dur: 0, created: Date.now(), ref: [], refShift: 0, refKey: 0, refName: ''};
+  try { await put('songs', rec); } catch { return toast('保存できませんでした'); }
+  await openSong(rec);
+  toast('YouTube の曲を追加しました');
 }
 async function addSong(file){
   ac(); busy('読み込み中…');
@@ -555,11 +655,17 @@ function info(){
   $('tNow').textContent = fmt(t);
 }
 let lastInfo = 0;
+let lastSync = 0;
 function frame(ts){
   if (playing){
     pos = now();
-    if (loopOn && A != null && B != null && pos >= B){ const r = rec; stop(); pos = A; start(r); }
-    else if (pos >= dur()){ stop(); pos = dur(); }
+    if (song.yt && yt){
+      // 位置の取り直し：シーク直後でイベントが来ない時と、ずれが大きい時
+      if (!ytAnchor && ytState === 1 && performance.now() - ytSeekT > 400) ytAnchorNow();
+      else if (ytAnchor && ts - lastSync > 1500){ lastSync = ts; try { if (Math.abs(yt.getCurrentTime() - now()) > .3) ytAnchorNow(); } catch {} }
+    }
+    if (loopOn && A != null && B != null && pos >= B) loopBack();
+    else if (dur() && pos >= dur()){ stop(); pos = dur(); }
   }
   drawMain(); drawOv();
   if (ts - lastInfo > 80){ info(); lastInfo = ts; }
@@ -569,6 +675,7 @@ function frame(ts){
 /* ---------- UI ---------- */
 function ui(){
   $('empty').hidden = !!song;
+  $('noref').hidden = !song || !!song.R?.length;
   $('songName').textContent = song ? song.name : '曲を選ぶ';
   $('bPlay').innerHTML = playing && !rec ? PAUSE : PLAY;
   $('bRec').innerHTML = rec ? STOPI + '停止' : RECI + '録音';
@@ -638,12 +745,14 @@ async function renderSongs(){
   $('sheetBody').innerHTML = `
   <h2>曲</h2>
   <label class="btn pri">＋ 曲を追加（音声ファイル）<input type="file" id="fSong" accept="audio/*,.mp3,.m4a,.wav,.aac" hidden></label>
-  <ul class="list">${list.map(s => `<li class="${s.id === r?.id ? 'sel' : ''}"><button class="grow" data-open="${esc(s.id)}">${esc(s.name)}<span class="sc">${s.ref?.length ? '' : 'お手本なし'}</span></button><button class="ic" data-delsong="${esc(s.id)}">削除</button></li>`).join('') || '<li class="mute">まだ曲がありません</li>'}</ul>
+  <div class="ytadd"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTube のカラオケ動画の URL" aria-label="YouTube の URL"><button id="ytAddBtn">追加</button></div>
+  <ul class="list">${list.map(s => `<li class="${s.id === r?.id ? 'sel' : ''}"><button class="grow" data-open="${esc(s.id)}">${s.yt ? '<small class="yt">YouTube</small>' : ''}${esc(s.name)}<span class="sc">${s.ref?.length ? '' : 'お手本なし'}</span></button><button class="ic" data-delsong="${esc(s.id)}">削除</button></li>`).join('') || '<li class="mute">まだ曲がありません</li>'}</ul>
   ${r ? `
   <h3>お手本メロディ：${esc(r.name)}</h3>
   <p class="mute">今のお手本：${esc(r.refName || 'なし')}（${(r.ref || []).length} 音）</p>
+  ${song.yt ? '<p class="mute">YouTube の曲は音声を読み取れないため、自動抽出はできません。一度歌ってテイク画面で「お手本に」を押すか、MIDI を使ってください。</p>' : ''}
   <div class="grid2">
-    <button id="rAuto">この曲から自動抽出</button>
+    ${song.yt ? '' : '<button id="rAuto">この曲から自動抽出</button>'}
     <label class="btn">ボーカルだけの音源から抽出<input type="file" id="fVox" accept="audio/*" hidden></label>
     <label class="btn">MIDIファイルから<input type="file" id="fMidi" accept=".mid,.midi,audio/midi,audio/x-midi" hidden></label>
   </div>
@@ -718,8 +827,9 @@ $('sheetBody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const ds = b.dataset;
   if (ds.open){ const r = await get('songs', ds.open); if (r){ midiTracks = null; await openSong(r); closeSheet(); } }
-  if (ds.delsong && arm('s' + ds.delsong)){ if (song?.rec.id === ds.delsong){ stop(); song = null; take = null; ui(); } await del('songs', ds.delsong); for (const t of await takesOf(ds.delsong)) await del('takes', t.id); renderSongs(); }
-  if (b.id === 'rAuto' && song){ await extractFrom(song.buf, '曲から自動抽出'); renderSongs(); }
+  if (ds.delsong && arm('s' + ds.delsong)){ if (song?.rec.id === ds.delsong){ stop(); if (song.yt) hideYT(); song = null; take = null; ui(); } await del('songs', ds.delsong); for (const t of await takesOf(ds.delsong)) await del('takes', t.id); renderSongs(); }
+  if (b.id === 'ytAddBtn'){ const v = $('ytUrl').value; closeSheet(); await addYT(v); }
+  if (b.id === 'rAuto' && song?.buf){ await extractFrom(song.buf, '曲から自動抽出'); renderSongs(); }
   if (ds.midi != null && midiTracks){ const t = midiTracks[+ds.midi]; setRef(t.notes.map(n => ({...n})), 'MIDI：' + midiTracks.fileName + ' / ' + t.name); midiTracks = null; toast('MIDIをお手本にしました'); renderSongs(); }
   if (ds.take != null){ if (ds.take === '') selectTake(null); else selectTake(await get('takes', ds.take)); closeSheet(); }
   if (ds.asref){ const t = await get('takes', ds.asref); if (t){ setRef(takeToRef(t), 'テイク'); toast('このテイクをお手本にしました'); } }
@@ -732,14 +842,14 @@ let readyFile = null;
 async function exportTake(t){
   busy('書き出し中…');
   try {
-    const tk = loadTake(t), sr = 44100, a = Math.max(0, tk.start - P.lat - .5), b = Math.min(dur(), tk.end - P.lat + 1);
+    const tk = loadTake(t), sr = 44100, a = Math.max(0, tk.start - P.lat - .5), b = song.buf ? Math.min(dur(), tk.end - P.lat + 1) : tk.end - P.lat + 1;
     const oc = new OfflineAudioContext(2, Math.ceil((b - a) * sr), sr);
-    const m = oc.createBufferSource(); m.buffer = song.buf; const gm = oc.createGain(); gm.gain.value = P.music; m.connect(gm); gm.connect(oc.destination); m.start(0, a);
+    if (song.buf){ const m = oc.createBufferSource(); m.buffer = song.buf; const gm = oc.createGain(); gm.gain.value = P.music; m.connect(gm); gm.connect(oc.destination); m.start(0, a); }
     const v = oc.createBufferSource(); v.buffer = tk.buf; const gv = oc.createGain(); gv.gain.value = P.voice * tk.norm; v.connect(gv); gv.connect(oc.destination);
     const vs = (tk.t0 - P.lat) - a; if (vs >= 0) v.start(vs); else v.start(0, -vs);
     const r = await oc.startRendering();
     const x = new Date(t.created), stamp = `${x.getMonth() + 1}${String(x.getDate()).padStart(2, '0')}_${x.getHours()}${String(x.getMinutes()).padStart(2, '0')}`;
-    readyFile = new File([wav(r)], `${song.name}_${stamp}.wav`, {type: 'audio/wav'});
+    readyFile = new File([wav(r)], `${song.name}_${stamp}${song.buf ? '' : '_声のみ'}.wav`, {type: 'audio/wav'});
     busy(); $('readyName').textContent = readyFile.name; $('ready').hidden = false;
   } catch { busy(); toast('書き出しに失敗しました'); }
 }
@@ -764,9 +874,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stop(
 ui();
 requestAnimationFrame(frame);
 (async () => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('yt')){ history.replaceState(null, '', location.pathname); try { await addYT(q.get('yt'), q.get('name') || ''); return; } catch {} }
   try { const id = localStorage.getItem('kp-last'); if (id){ const r = await get('songs', id); if (r) await openSong(r); } } catch {}
 })();
-window.__kp = {parseMidi, seg, yin, get state(){ return {song: !!song, R: song?.R?.length, pos, playing}; }};
+window.__kp = {parseMidi, seg, yin, get state(){ let y = null; try { y = yt?.getCurrentTime(); } catch {} return {song: !!song, R: song?.R?.length, pos, playing, yt: y}; }};
 }
 </script>
 </body>
