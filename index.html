@@ -3,83 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#17132b">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>カラオケ練習</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#17132b;--panel:#231d40;--line:#342c5c;--ink:#f4f0fd;--mute:#a59dc8;--ref:#6f64b8;--hit:#ffd23f;--near:#ff9f43;--bad:#ff5a7a;--rec:#ff3d7f;--ok:#3ee0b0}
+:root{color-scheme:light;--bg:#fff;--ink:#111;--soft:#f3f3f3;--line:#e2e2e2;--red:#e60012}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none}
-button,.btn{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-button:focus-visible,.btn:focus-within,input:focus-visible{outline:2px solid var(--hit);outline-offset:2px}
-button:active{transform:scale(.97)}
-button.on{background:#3a2f6e;border-color:#7d6fe0}
-header{display:flex;gap:8px;padding:10px 12px 6px;align-items:center}
-#ytBox{margin:0 8px 6px;height:200px;min-height:200px;border-radius:12px;overflow:hidden;background:#000}
-#ytBox iframe{width:100%;height:100%;border:0;display:block}
-#noref{position:absolute;left:12px;right:12px;bottom:10px;margin:0;padding:8px 12px;border-radius:10px;background:#0009;color:var(--mute);font-size:13px;pointer-events:none}
-.ytadd{display:flex;gap:8px;margin:10px 0}
-.ytadd input{flex:1;font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px}
-small.yt{background:#c4302b;color:#fff;border-radius:6px;padding:1px 6px;margin-right:8px;font-size:11px}
-#bSong{flex:1;justify-content:flex-start;font-weight:800;font-size:17px;background:none;border:0;padding:0 4px;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.5 "Noto Sans JP",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none}
+svg{width:24px;height:24px;flex:none}
+button,.btn{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:14px;min-height:48px;min-width:48px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button:active{transform:scale(.96)}
+button.on{background:var(--ink);color:#fff}
+header{display:flex;gap:6px;padding:8px 10px 6px;align-items:center}
+#bSong{flex:1;justify-content:flex-start;font-size:17px;font-weight:900;background:none;padding:0 4px;overflow:hidden}
 #songName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pill{font-size:14px;padding:0 12px}
-#bMic.on{background:var(--ok);color:#06231a;border-color:var(--ok)}
-main{flex:1;position:relative;margin:0 8px;border-radius:16px;overflow:hidden;background:#1d1838;touch-action:none}
+#bTakes{position:relative}
+#bTakes.dot::after{content:"";position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+#ytBox{margin:0 10px 6px;height:200px;min-height:200px;border-radius:14px;overflow:hidden;background:#000}
+#ytBox iframe{width:100%;height:100%;border:0;display:block}
+main{flex:1;position:relative;margin:0 10px;border-radius:14px;overflow:hidden;background:#fff;border:1.5px solid var(--line);touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%}
-#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
-#empty h1{font-size:28px;line-height:1.15;margin:0}
-#empty p{margin:0;color:var(--mute);font-size:15px;max-width:30em}
-.pri{background:var(--rec);border-color:var(--rec);font-weight:800}
-#info{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;padding:8px 12px 4px;text-align:center}
-#info small{display:block;color:var(--mute);font-size:12px}
-#info b{font-size:22px;line-height:1.1}
-#cent{display:block;font-size:13px;min-height:1.3em}
-#ov{display:block;height:46px;margin:4px 12px 0;width:calc(100% - 24px);border-radius:8px;background:#1d1838;touch-action:none}
-#times{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 12px;font-size:13px;color:var(--mute);min-height:34px}
+#noref{position:absolute;left:10px;right:10px;bottom:10px;margin:0;padding:8px 12px;border-radius:10px;background:var(--soft);font-size:13px;pointer-events:none}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#fff}
+#empty h1{font-size:30px;font-weight:900;line-height:1.15;margin:0}
+#empty p{margin:0;font-size:14px;max-width:26em}
+.pri{background:var(--ink);color:#fff}
+#info{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:6px;padding:8px 10px 2px;text-align:center}
+#info small{display:block;font-size:11px}
+#info b{display:block;font-size:24px;font-weight:900;line-height:1.15}
+#cent{display:block;font-size:13px;min-height:1.4em}
+#ov{display:block;height:44px;margin:4px 10px 0;width:calc(100% - 20px);border-radius:10px;background:var(--soft);touch-action:none}
+#times{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:2px 12px;font-size:13px;min-height:36px}
 #weak{display:flex;gap:6px;overflow-x:auto;flex:1;justify-content:center}
-#weak button{min-height:30px;font-size:12px;padding:0 10px;border-color:var(--bad);color:#ffc2cf;flex:none}
-#loopRow,#tr{display:flex;gap:8px;padding:4px 12px}
-#loopRow button{font-size:14px}
-#bLoop{flex:1}
-#bLoop.on{background:#5a2240;border-color:var(--rec)}
+#weak button{min-height:30px;min-width:0;font-size:12px;padding:0 10px;background:#fff;border:1.5px solid var(--red);color:var(--red);flex:none}
+#loopRow,#tr{display:flex;gap:8px;padding:4px 10px}
+#loopRow button{font-size:15px}
+#bLoop{flex:1;font-size:14px!important}
+#bLoop.on{background:var(--red);color:#fff}
 #tr{padding-bottom:12px;align-items:center}
-#tr button{flex:1;font-size:14px}
-#tr .big{flex:1.6;min-height:58px;font-size:16px;font-weight:800}
-#bPlay svg,#bRec svg{width:22px;height:22px}
-#bRec{color:#fff}
-#bRec.on{background:var(--rec);border-color:var(--rec)}
+#tr button{flex:1}
+#tr .big{flex:1.5;min-height:62px;border-radius:18px}
+#tr .big svg{width:30px;height:30px}
+#bPlay{background:var(--ink);color:#fff}
+#bRec{background:#fff;border:2px solid var(--red)}
+#bRec.on{background:var(--red)}
 #sheet{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end}
 #ytBox[hidden],#noref[hidden],#empty[hidden],#sheet[hidden],#busy[hidden],#ready[hidden]{display:none}
-.scrim{position:absolute;inset:0;background:rgba(5,3,15,.6)}
-.panel{position:relative;background:var(--bg);border-top:1px solid var(--line);border-radius:20px 20px 0 0;max-height:85dvh;overflow:auto;padding:12px 16px calc(20px + env(safe-area-inset-bottom));user-select:text;-webkit-user-select:text}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.panel{position:relative;background:#fff;border-radius:20px 20px 0 0;max-height:85dvh;overflow:auto;padding:12px 16px calc(20px + env(safe-area-inset-bottom));user-select:text;-webkit-user-select:text}
 #sheetClose{position:sticky;top:0;float:right;z-index:1}
-.panel h2{font-size:22px;margin:6px 0 12px}
-.panel h3{font-size:17px;margin:22px 0 6px}
-.mute{color:var(--mute);font-size:14px}
+.panel h2{font-size:22px;font-weight:900;margin:8px 0 12px}
+.panel h3{font-size:17px;font-weight:900;margin:24px 0 6px}
+.mute{font-size:13px;margin:6px 0}
 .list{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
-.list li{display:flex;gap:6px;flex-wrap:wrap}
-.list li.sel .grow{border-color:var(--hit);background:#332a1a}
-.grow{flex:1 1 60%;justify-content:flex-start;text-align:left;padding:8px 12px;line-height:1.35}
-.list .ic{font-size:13px;padding:0 10px}
-.sc{margin-left:auto;font-weight:800;color:var(--hit)}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
-.set{display:grid;gap:4px;margin:14px 0}
+.list li{display:flex;gap:6px}
+.list li.sel .grow{background:var(--ink);color:#fff}
+.grow{flex:1;justify-content:flex-start;text-align:left;padding:8px 12px;line-height:1.35;overflow:hidden}
+.grow span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .ic{padding:0 10px;font-size:13px}
+.sc{margin-left:auto;padding-left:8px;font-weight:900}
+.row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+.ytadd{display:flex;gap:8px;margin:10px 0}
+.ytadd input{flex:1;font:inherit;font-size:16px;min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);padding:0 12px}
+small.yt{background:var(--red);color:#fff;border-radius:6px;padding:0 6px;margin-right:8px;font-size:11px;flex:none}
+.set{display:grid;gap:2px;margin:14px 0}
 .set div{display:flex;justify-content:space-between;font-size:15px}
-.set output{color:var(--hit);font-weight:800}
-input[type=range]{width:100%;height:32px;accent-color:var(--hit)}
+input[type=range]{width:100%;height:32px;accent-color:var(--ink)}
 .chk{display:flex;gap:10px;align-items:center;margin:12px 0;font-size:15px}
-.chk input{width:22px;height:22px;accent-color:var(--hit)}
-.tips{margin:14px 0 0;padding-left:1.2em;color:var(--mute);font-size:14px}
+.chk input{width:22px;height:22px;accent-color:var(--ink)}
+.tips{margin:14px 0 0;padding-left:1.2em;font-size:13px}
 .tips li{margin:4px 0}
-#busy,#ready{position:fixed;inset:0;z-index:9;background:rgba(5,3,15,.7);display:flex;align-items:center;justify-content:center;padding:24px}
-#busy>div,#ready>div{background:var(--panel);border-radius:16px;padding:20px;display:grid;gap:12px;min-width:240px;text-align:center}
-progress{width:100%;accent-color:var(--hit)}
-#toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:10;max-width:90vw;text-align:center}
+#busy,#ready{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:24px}
+#busy>div,#ready>div{background:#fff;border-radius:18px;padding:20px;display:grid;gap:12px;min-width:240px;text-align:center}
+progress{width:100%;accent-color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:10;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(min-width:900px){body{max-width:900px;margin:0 auto}}
@@ -87,20 +91,20 @@ progress{width:100%;accent-color:var(--hit)}
 </head>
 <body>
 <header>
-  <button id="bSong" aria-label="曲を選ぶ"><span id="songName">曲を選ぶ</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></button>
-  <button id="bMic" class="pill">マイク</button>
-  <button id="bTakes" class="pill">テイク</button>
-  <button id="bSet" class="pill">設定</button>
+  <button id="bSong" aria-label="曲を選ぶ"><span id="songName">曲を選ぶ</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button id="bMic" aria-label="マイク"></button>
+  <button id="bTakes" aria-label="テイク"></button>
+  <button id="bSet" aria-label="設定"></button>
 </header>
 <div id="ytBox" hidden><div id="ytPlayer"></div></div>
 <main id="stage">
   <canvas id="cv"></canvas>
-  <p id="noref" hidden>お手本メロディがまだありません。一度歌って「テイク」画面で「お手本に」を押すと、音程バーが出ます。</p>
+  <p id="noref" hidden>お手本なし：一度歌って、テイク一覧で「お手本に」を押すと音程バーが出ます</p>
   <div id="empty">
-    <h1>歌って、見て、<br>直す。</h1>
-    <p>練習したい曲の音声ファイル（mp3・m4a・wav）か、YouTube のカラオケ動画の URL を追加すると、歌声の音程をリアルタイムで重ねて表示します。</p>
-    <button class="pri" id="bEmptyAdd">曲を追加する</button>
-    <p>イヤホン（できれば有線）で聴くと、伴奏を拾わずに正確に測れます。</p>
+    <h1>歌って、見て、直す。</h1>
+    <p>曲の音声ファイルか、YouTube のカラオケ動画の URL を追加</p>
+    <button class="pri" id="bEmptyAdd">曲を追加</button>
+    <p>イヤホン推奨</p>
   </div>
 </main>
 <section id="info">
@@ -108,22 +112,22 @@ progress{width:100%;accent-color:var(--hit)}
   <div><small>あなた</small><b id="you">–</b><span id="cent"></span></div>
   <div><small>一致率</small><b id="score">–</b></div>
 </section>
-<canvas id="ov"></canvas>
+<canvas id="ov" aria-label="曲全体。タップで移動"></canvas>
 <div id="times"><span id="tNow">0:00</span><span id="weak"></span><span id="tDur">0:00</span></div>
 <div id="loopRow">
-  <button id="bA">A</button><button id="bB">B</button>
-  <button id="bLoop">区間ループ：未設定</button>
-  <button id="bClr">解除</button>
+  <button id="bA" aria-label="ループの開始位置">A</button><button id="bB" aria-label="ループの終了位置">B</button>
+  <button id="bLoop" aria-label="区間ループ"></button>
+  <button id="bClr" aria-label="ループを解除"></button>
 </div>
 <nav id="tr">
-  <button id="bBack">−5秒</button>
+  <button id="bBack" aria-label="5秒戻る"></button>
   <button id="bPlay" class="big" aria-label="再生"></button>
-  <button id="bRec" class="big"></button>
-  <button id="bFwd">+5秒</button>
+  <button id="bRec" class="big" aria-label="録音"></button>
+  <button id="bFwd" aria-label="5秒進む"></button>
 </nav>
-<div id="sheet" hidden><div class="scrim" id="scrim"></div><div class="panel"><button id="sheetClose">閉じる</button><div id="sheetBody"></div></div></div>
+<div id="sheet" hidden><div class="scrim" id="scrim"></div><div class="panel"><button id="sheetClose" aria-label="閉じる"></button><div id="sheetBody"></div></div></div>
 <div id="busy" hidden><div><span id="busyMsg"></span><progress id="busyBar" max="1"></progress></div></div>
-<div id="ready" hidden><div><b>書き出しできました</b><span class="mute" id="readyName"></span><button class="pri" id="bShare">保存・共有する</button><button id="bReadyClose">閉じる</button></div></div>
+<div id="ready" hidden><div><b>書き出し完了</b><span class="mute" id="readyName"></span><button class="pri" id="bShare">保存・共有</button><button id="bReadyClose">閉じる</button></div></div>
 <div id="toast"></div>
 
 <script>
@@ -135,10 +139,23 @@ const nn = m => { m = Math.round(m); return NOTE[(m % 12 + 12) % 12] + (Math.flo
 const fmt = t => { t = Math.max(0, t || 0); return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const m2hz = m => 440 * 2 ** ((m - 69) / 12);
+const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>';
-const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
-const RECI = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#ff3d7f"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>';
+const RECI = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#e60012"/></svg>';
 const STOPI = '<svg viewBox="0 0 24 24" fill="#fff"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const I = {
+  mic: ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  list: ic('<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>'),
+  set: ic('<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'),
+  back: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 18V6l-8.5 6zM21 18V6l-8.5 6z"/></svg>',
+  fwd: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8.5-6zM3 6v12l8.5-6z"/></svg>',
+  loop: ic('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'),
+  x: ic('<path d="M18 6L6 18M6 6l12 12"/>'),
+  trash: ic('<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'),
+  save: ic('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
+  plus: ic('<path d="M12 5v14M5 12h14"/>'),
+};
 
 let toastT;
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
@@ -378,6 +395,11 @@ async function start(recording, from){
   ac();
   if (playing) stop();
   const s = from ?? startFrom();
+  if (recording && !proc && song.yt){
+    // iPhone はマイクを開く時に動画が止まることがあるため、マイクを先に準備してからもう一度押してもらう
+    if (await openMic()) toast('マイクの準備ができました。もう一度 録音 を押してください');
+    return;
+  }
   if (song.yt){
     if (!yt) return toast('動画を準備しています。少し待ってから押してください');
     ytSeek(s); // タップの直後に呼ぶ必要がある（自動再生の制限）
@@ -483,7 +505,8 @@ function onAudio(e){
 
 /* テイク保存・読み込み */
 async function saveTake(lv){
-  if (!lv.n || lv.n < ctx.sampleRate){ toast('短すぎるため保存しませんでした'); return; }
+  if (!lv.n){ toast(song?.yt ? '伴奏が流れていなかったため録音できませんでした。もう一度 録音 を押してください' : '録音できませんでした'); return; }
+  if (lv.n < ctx.sampleRate){ toast('1秒未満のため保存しませんでした'); return; }
   const sr = ctx.sampleRate, f = sr > 32000 ? 2 : 1, n = Math.floor(lv.n / f), pcm = new Int16Array(n);
   let k = 0, acc = 0, c = 0;
   for (const ch of lv.chunks) for (let i = 0; i < ch.length; i++){ acc += ch[i]; if (++c === f){ pcm[k++] = Math.max(-1, Math.min(1, acc / f)) * 32767; acc = 0; c = 0; } }
@@ -574,33 +597,33 @@ function fit(c){
   if (c.width !== W || c.height !== H){ c.width = W; c.height = H; }
   const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return [g, r.width, r.height];
 }
-const COLOR = d => Math.abs(d) <= .5 ? '#ffd23f' : Math.abs(d) <= 1 ? '#ff9f43' : '#ff5a7a';
+const COLOR = d => Math.abs(d) <= .5 ? '#111111' : '#e60012';
 function sources(){ const s = []; if (take) s.push({p: take.P, dim: !!(live && live.pts.length)}); if (live && live.pts.length) s.push({p: live.pts, dim: false}); return s; }
 function drawMain(){
   const [g, w, h] = fit(cv); g.clearRect(0, 0, w, h);
   if (!song) return;
   const t = pos, sp = P.zoom, x0 = t - sp * .3, x1 = x0 + sp, X = v => (v - x0) / sp * w;
   const [lo, hi] = song.range, rh = h / (hi - lo + 1), Y = m => h - (m - lo + .5) * rh;
-  g.font = '11px system-ui'; g.textBaseline = 'middle';
+  g.font = '700 11px "Noto Sans JP",system-ui'; g.textBaseline = 'middle';
   for (let m = lo; m <= hi; m++){
     const y = Y(m), k = (m % 12 + 12) % 12;
-    g.fillStyle = [1,3,6,8,10].includes(k) ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.025)';
+    g.fillStyle = [1,3,6,8,10].includes(k) ? 'rgba(0,0,0,.035)' : '#fff';
     g.fillRect(0, y - rh / 2, w, rh);
-    if (k === 0){ g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, y + rh / 2 - 1, w, 1); g.fillStyle = '#a59dc8'; g.fillText(nn(m), 4, y); }
+    if (k === 0){ g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, y + rh / 2 - 1, w, 1); g.fillStyle = '#111'; g.fillText(nn(m), 4, y); }
   }
-  if (A != null && B != null){ g.fillStyle = loopOn ? 'rgba(255,61,127,.13)' : 'rgba(255,255,255,.05)'; g.fillRect(X(A), 0, X(B) - X(A), h); }
-  g.fillStyle = 'rgba(255,61,127,.7)';
+  if (A != null && B != null){ g.fillStyle = loopOn ? 'rgba(230,0,18,.06)' : 'rgba(0,0,0,.03)'; g.fillRect(X(A), 0, X(B) - X(A), h); }
+  g.fillStyle = 'rgba(230,0,18,.8)';
   if (A != null) g.fillRect(X(A) - 1, 0, 2, h);
   if (B != null) g.fillRect(X(B) - 1, 0, 2, h);
   // お手本
   for (const n of song.R){
     if (n.e < x0 || n.s > x1) continue;
     const xa = X(n.s), xb = X(n.e);
-    g.fillStyle = '#5e549f'; rr(g, xa, Y(n.m) - rh * .42, xb - xa, rh * .84, Math.min(6, rh * .4));
+    g.fillStyle = '#dcdcdc'; rr(g, xa, Y(n.m) - rh * .42, xb - xa, rh * .84, Math.min(6, rh * .4));
   }
   const src = sources();
   // 当たった所を光らせる
-  g.fillStyle = 'rgba(255,210,63,.85)';
+  g.fillStyle = '#111';
   for (const s of src){ const p = s.p; for (let i = 0; i < p.length; i += 2){ const tt = p[i] - P.lat; if (tt < x0 || tt > x1) continue; const r = refAt(tt); if (r == null) continue; const d = diffAt(tt, p[i + 1]); if (Math.abs(d) <= .5) g.fillRect(X(tt), Y(r) - rh * .42, w / sp * .05, rh * .84); } }
   // 歌声の線
   g.lineWidth = 3; g.lineCap = 'round';
@@ -612,18 +635,18 @@ function drawMain(){
       let m = p[i + 1]; const r = refAt(tt);
       if (P.fold){ if (r != null) m -= 12 * Math.round((m - r) / 12); else { while (m > hi) m -= 12; while (m < lo) m += 12; } }
       const x = X(tt), y = Math.max(2, Math.min(h - 2, Y(m)));
-      if (tt - pt < .13 && px != null){ g.strokeStyle = r == null ? '#c9c2ee' : COLOR(diffAt(tt, p[i + 1])); g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); }
+      if (tt - pt < .13 && px != null){ g.strokeStyle = r == null ? '#888' : COLOR(diffAt(tt, p[i + 1])); g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); }
       px = x; py = y; pt = tt;
     }
   }
   g.globalAlpha = 1;
   // 再生位置
-  const xp = X(t); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(xp - 1, 0, 2, h);
+  const xp = X(t); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(xp - 1, 0, 2, h);
   if (proc && cur && performance.now() - cur.at < 160){
     let m = cur.m; const r = refAt(t - P.lat);
     if (P.fold && r != null) m -= 12 * Math.round((m - r) / 12);
     const y = Math.max(8, Math.min(h - 8, Y(m)));
-    g.fillStyle = r == null ? '#fff' : COLOR(diffAt(t - P.lat, cur.m));
+    g.fillStyle = r == null ? '#888' : COLOR(diffAt(t - P.lat, cur.m));
     g.beginPath(); g.arc(xp, y, 8, 0, 7); g.fill();
   }
 }
@@ -632,12 +655,12 @@ function drawOv(){
   const [g, w, h] = fit(ov); g.clearRect(0, 0, w, h);
   if (!song) return;
   const D = dur(), X = t => t / D * w, [lo, hi] = song.range;
-  if (A != null && B != null){ g.fillStyle = loopOn ? 'rgba(255,61,127,.25)' : 'rgba(255,255,255,.08)'; g.fillRect(X(A), 0, X(B) - X(A), h); }
-  g.fillStyle = 'rgba(160,150,220,.75)';
+  if (A != null && B != null){ g.fillStyle = loopOn ? 'rgba(230,0,18,.15)' : 'rgba(0,0,0,.06)'; g.fillRect(X(A), 0, X(B) - X(A), h); }
+  g.fillStyle = '#b5b5b5';
   for (const n of song.R){ const y = h - 10 - (n.m - lo) / (hi - lo) * (h - 16); g.fillRect(X(n.s), y - 1, Math.max(1, X(n.e) - X(n.s)), 2); }
   const b = live && live.pts.length ? bins(live.pts) : take?.bins;
-  if (b) for (let i = 0; i < b.c.length; i++){ if (b.c[i] < 4) continue; const r = b.g[i] / b.c[i]; g.fillStyle = r >= .7 ? '#3ee0b0' : r >= .4 ? '#ffd23f' : '#ff5a7a'; g.fillRect(X(i), h - 5, X(i + 1) - X(i) + .5, 5); }
-  g.fillStyle = '#fff'; g.fillRect(X(pos) - 1, 0, 2, h);
+  if (b) for (let i = 0; i < b.c.length; i++){ if (b.c[i] < 4) continue; const r = b.g[i] / b.c[i]; g.fillStyle = r >= .7 ? '#111' : r >= .4 ? '#999' : '#e60012'; g.fillRect(X(i), h - 5, X(i + 1) - X(i) + .5, 5); }
+  g.fillStyle = '#111'; g.fillRect(X(pos) - 1, 0, 2, h);
 }
 function info(){
   const t = pos, r = refAt(t - P.lat);
@@ -648,7 +671,7 @@ function info(){
   if (m != null && r != null && P.fold) m -= 12 * Math.round((m - r) / 12);
   $('you').textContent = m == null ? '–' : nn(m);
   const c = $('cent');
-  if (m != null && r != null){ const d = Math.round((m - r) * 100); c.textContent = Math.abs(d) <= 50 ? 'ぴったり' : (d > 0 ? `+${d}¢ 高い` : `${d}¢ 低い`); c.style.color = COLOR(d / 100); }
+  if (m != null && r != null){ const d = Math.round((m - r) * 100); c.textContent = Math.abs(d) <= 50 ? 'OK' : (d > 0 ? `↑ ${d}¢` : `↓ ${-d}¢`); c.style.color = COLOR(d / 100); }
   else { c.textContent = ''; }
   const sc = live && live.pts.length ? scoreOf(bins(live.pts)) : take?.score;
   $('score').textContent = sc == null ? '–' : sc + '%';
@@ -657,11 +680,13 @@ function info(){
 let lastInfo = 0;
 let lastSync = 0;
 function frame(ts){
+  if (playing && ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   if (playing){
     pos = now();
     if (song.yt && yt){
       // 位置の取り直し：シーク直後でイベントが来ない時と、ずれが大きい時
-      if (!ytAnchor && ytState === 1 && performance.now() - ytSeekT > 400) ytAnchorNow();
+      let st = ytState; try { st = yt.getPlayerState(); } catch {}
+      if (!ytAnchor && st === 1 && performance.now() - ytSeekT > 400){ ytState = 1; ytAnchorNow(); }
       else if (ytAnchor && ts - lastSync > 1500){ lastSync = ts; try { if (Math.abs(yt.getCurrentTime() - now()) > .3) ytAnchorNow(); } catch {} }
     }
     if (loopOn && A != null && B != null && pos >= B) loopBack();
@@ -678,19 +703,18 @@ function ui(){
   $('noref').hidden = !song || !!song.R?.length;
   $('songName').textContent = song ? song.name : '曲を選ぶ';
   $('bPlay').innerHTML = playing && !rec ? PAUSE : PLAY;
-  $('bRec').innerHTML = rec ? STOPI + '停止' : RECI + '録音';
+  $('bRec').innerHTML = rec ? STOPI : RECI;
   $('bRec').classList.toggle('on', rec);
   $('bMic').classList.toggle('on', !!proc);
-  $('bMic').textContent = proc ? 'マイクON' : 'マイク';
-  $('bLoop').textContent = A != null && B != null ? `区間ループ ${fmt(A)}〜${fmt(B)}` : '区間ループ：A と B を押して設定';
+  $('bLoop').innerHTML = I.loop + (A != null && B != null ? `${fmt(A)}–${fmt(B)}` : '');
   $('bLoop').classList.toggle('on', loopOn && A != null && B != null);
   $('tDur').textContent = fmt(dur());
-  $('bTakes').textContent = take ? 'テイク●' : 'テイク';
+  $('bTakes').classList.toggle('dot', !!take);
 }
 function renderWeak(){
   const el = $('weak');
   const ws = take?.bins ? weakSpots(take.bins) : [];
-  el.innerHTML = ws.length ? ws.map(x => `<button data-weak="${x.s}">苦手 ${fmt(x.s)}</button>`).join('') : '';
+  el.innerHTML = ws.length ? ws.map(x => `<button data-weak="${x.s}" aria-label="苦手な区間をループ">${fmt(x.s)}</button>`).join('') : '';
 }
 $('weak').addEventListener('click', e => {
   const s = +e.target.closest('[data-weak]')?.dataset.weak; if (isNaN(s)) return;
@@ -744,63 +768,50 @@ async function renderSongs(){
   const r = song?.rec;
   $('sheetBody').innerHTML = `
   <h2>曲</h2>
-  <label class="btn pri">＋ 曲を追加（音声ファイル）<input type="file" id="fSong" accept="audio/*,.mp3,.m4a,.wav,.aac" hidden></label>
-  <div class="ytadd"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTube のカラオケ動画の URL" aria-label="YouTube の URL"><button id="ytAddBtn">追加</button></div>
-  <ul class="list">${list.map(s => `<li class="${s.id === r?.id ? 'sel' : ''}"><button class="grow" data-open="${esc(s.id)}">${s.yt ? '<small class="yt">YouTube</small>' : ''}${esc(s.name)}<span class="sc">${s.ref?.length ? '' : 'お手本なし'}</span></button><button class="ic" data-delsong="${esc(s.id)}">削除</button></li>`).join('') || '<li class="mute">まだ曲がありません</li>'}</ul>
+  <label class="btn pri">${I.plus}音声ファイル<input type="file" id="fSong" accept="audio/*,.mp3,.m4a,.wav,.aac" hidden></label>
+  <div class="ytadd"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTube の URL" aria-label="YouTube の URL"><button id="ytAddBtn" aria-label="追加">${I.plus}</button></div>
+  <ul class="list">${list.map(s => `<li class="${s.id === r?.id ? 'sel' : ''}"><button class="grow" data-open="${esc(s.id)}">${s.yt ? '<small class="yt">YouTube</small>' : ''}<span class="n">${esc(s.name)}</span></button><button class="ic" data-delsong="${esc(s.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}</ul>
   ${r ? `
-  <h3>お手本メロディ：${esc(r.name)}</h3>
-  <p class="mute">今のお手本：${esc(r.refName || 'なし')}（${(r.ref || []).length} 音）</p>
-  ${song.yt ? '<p class="mute">YouTube の曲は音声を読み取れないため、自動抽出はできません。一度歌ってテイク画面で「お手本に」を押すか、MIDI を使ってください。</p>' : ''}
-  <div class="grid2">
+  <h3>お手本</h3>
+  <p class="mute">${esc(r.refName || 'なし')}・${(r.ref || []).length}音</p>
+  <div class="row">
     ${song.yt ? '' : '<button id="rAuto">この曲から自動抽出</button>'}
-    <label class="btn">ボーカルだけの音源から抽出<input type="file" id="fVox" accept="audio/*" hidden></label>
-    <label class="btn">MIDIファイルから<input type="file" id="fMidi" accept=".mid,.midi,audio/midi,audio/x-midi" hidden></label>
+    <label class="btn">ボーカル音源<input type="file" id="fVox" accept="audio/*" hidden></label>
+    <label class="btn">MIDI<input type="file" id="fMidi" accept=".mid,.midi,audio/midi,audio/x-midi" hidden></label>
   </div>
-  <div id="midiPick">${midiTracks ? '<p class="mute">歌のメロディのトラックを選んでください</p><div class="grid2">' + midiTracks.map((t, i) => `<button data-midi="${i}">${esc(t.name)}（${t.notes.length}音・${nn(t.lo)}〜${nn(t.hi)}）</button>`).join('') + '</div>' : ''}</div>
-  <div class="set"><div><span>お手本のタイミング</span><output id="oShift">${(r.refShift || 0).toFixed(2)}秒</output></div><input type="range" id="rShift" min="-3" max="3" step="0.02" value="${r.refShift || 0}"></div>
-  <div class="set"><div><span>お手本のキー</span><output id="oKey">${(r.refKey || 0) > 0 ? '+' : ''}${r.refKey || 0}</output></div><input type="range" id="rKey" min="-12" max="12" step="1" value="${r.refKey || 0}"></div>
-  <ul class="tips">
-    <li>自動抽出は伴奏の音も拾うので、精度はそこそこです。ボーカルだけの音源や MIDI があるとずっと正確になります。</li>
-    <li>上手な人の歌をテイクとして録って「お手本に」することもできます（テイク画面）。</li>
-    <li>MIDI と音源がずれる時は「タイミング」で合わせてください。キーを変えた伴奏なら「キー」で合わせます。</li>
-  </ul>` : ''}
-  <ul class="tips">
-    <li>iPhone では「ファイル」アプリに入れた mp3 / m4a / wav を選べます。Apple Music の曲は読み込めません。</li>
-    <li>曲とテイクはこの端末のブラウザ内に保存されます。</li>
-  </ul>`;
+  <div id="midiPick">${midiTracks ? '<p class="mute">メロディのトラック</p><div class="row">' + midiTracks.map((t, i) => `<button data-midi="${i}">${esc(t.name)}・${t.notes.length}音</button>`).join('') + '</div>' : ''}</div>
+  <div class="set"><div><span>タイミング</span><output id="oShift">${(r.refShift || 0).toFixed(2)}秒</output></div><input type="range" id="rShift" min="-3" max="3" step="0.02" value="${r.refShift || 0}"></div>
+  <div class="set"><div><span>キー</span><output id="oKey">${(r.refKey || 0) > 0 ? '+' : ''}${r.refKey || 0}</output></div><input type="range" id="rKey" min="-12" max="12" step="1" value="${r.refKey || 0}"></div>` : ''}`;
 }
 async function renderTakes(){
-  if (!song){ $('sheetBody').innerHTML = '<h2>テイク</h2><p class="mute">先に曲を選んでください。</p>'; return; }
+  if (!song){ $('sheetBody').innerHTML = '<h2>テイク</h2>'; return; }
   let list = []; try { list = await takesOf(song.rec.id); } catch {}
   list.sort((a, b) => b.created - a.created);
   const d = ts => { const x = new Date(ts); return `${x.getMonth() + 1}/${x.getDate()} ${x.getHours()}:${String(x.getMinutes()).padStart(2, '0')}`; };
   $('sheetBody').innerHTML = `
-  <h2>テイク：${esc(song.name)}</h2>
-  <p class="mute">選んだテイクは、再生すると伴奏と一緒に聞こえ、音程の線も表示されます。全体バーの赤い所や「苦手」ボタンから、そこだけ練習できます。</p>
+  <h2>テイク</h2>
   <ul class="list">
-    <li class="${take ? '' : 'sel'}"><button class="grow" data-take="">選ばない（伴奏だけで練習）</button></li>
-    ${list.map(t => `<li class="${take?.id === t.id ? 'sel' : ''}"><button class="grow" data-take="${esc(t.id)}"><b>${d(t.created)}</b>&nbsp;${fmt(t.start)}〜${fmt(t.end)}<span class="sc">${t.score == null ? '' : t.score + '%'}</span></button>
-      <button class="ic" data-asref="${esc(t.id)}">お手本に</button><button class="ic" data-export="${esc(t.id)}">書き出し</button><button class="ic" data-deltake="${esc(t.id)}">削除</button></li>`).join('')}
-  </ul>
-  ${list.length ? '' : '<p class="mute">「録音」を押して歌うと、ここにテイクが溜まっていきます。</p>'}`;
+    <li class="${take ? '' : 'sel'}"><button class="grow" data-take="">伴奏のみ</button></li>
+    ${list.map(t => `<li class="${take?.id === t.id ? 'sel' : ''}"><button class="grow" data-take="${esc(t.id)}"><span class="n">${d(t.created)}　${fmt(t.start)}–${fmt(t.end)}</span><span class="sc">${t.score == null ? '' : t.score + '%'}</span></button>
+      <button class="ic" data-asref="${esc(t.id)}">お手本に</button><button class="ic" data-export="${esc(t.id)}" aria-label="書き出し">${I.save}</button><button class="ic" data-deltake="${esc(t.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}
+  </ul>`;
 }
 const SL = [
   ['music', '伴奏の音量', 0, 1.5, .05, v => Math.round(v * 100) + '%'],
-  ['voice', '自分の声の音量（聴き返し）', 0, 3, .05, v => Math.round(v * 100) + '%'],
+  ['voice', '自分の声の音量', 0, 3, .05, v => Math.round(v * 100) + '%'],
   ['guide', 'ガイドメロディの音量', 0, 1, .05, v => Math.round(v * 100) + '%'],
-  ['lat', '声のタイミング補正', 0, .4, .005, v => Math.round(v * 1000) + 'ms'],
-  ['pre', '助走（少し前から再生）', 0, 5, .5, v => v + '秒'],
-  ['zoom', '画面に表示する長さ', 3, 12, .5, v => v + '秒'],
+  ['lat', '声のタイミング', 0, .4, .005, v => Math.round(v * 1000) + 'ms'],
+  ['pre', '少し前から再生', 0, 5, .5, v => v + '秒'],
+  ['zoom', '表示の長さ', 3, 12, .5, v => v + '秒'],
 ];
 function renderSet(){
   $('sheetBody').innerHTML = `<h2>設定</h2>
   ${SL.map(([k, l, a, b, s, f]) => `<div class="set"><div><span>${l}</span><output id="o_${k}">${f(P[k])}</output></div><input type="range" id="s_${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></div>`).join('')}
-  <label class="chk"><input type="checkbox" id="c_fold" data-c="fold" ${P.fold ? 'checked' : ''}>オクターブ違いも正解にする（男女で高さが違う曲向け）</label>
-  <label class="chk"><input type="checkbox" id="c_echo" data-c="echo" ${P.echo ? 'checked' : ''}>エコーキャンセル（スピーカーで流す時。マイクを入れ直すと反映）</label>
+  <label class="chk"><input type="checkbox" id="c_fold" data-c="fold" ${P.fold ? 'checked' : ''}>オクターブ違いも正解</label>
+  <label class="chk"><input type="checkbox" id="c_echo" data-c="echo" ${P.echo ? 'checked' : ''}>エコーキャンセル（スピーカー用）</label>
   <ul class="tips">
-    <li>聴き返した時に声が伴奏より遅れて聞こえたら「タイミング補正」を大きく、早く聞こえたら小さくしてください。Bluetooth イヤホンは遅れが大きいので、有線がおすすめです。</li>
-    <li>ガイドメロディはお手本の音程を鳴らします。苦手な所は伴奏を下げてガイドを上げると、音を掴みやすくなります。</li>
-    <li>黄色＝ぴったり（±50セント）、オレンジ＝少しずれ、赤＝大きくずれ。</li>
+    <li>聴き返して声が遅れるなら「声のタイミング」を大きく</li>
+    <li>黒＝合っている　赤＝ずれている</li>
   </ul>`;
 }
 $('sheetBody').addEventListener('input', e => {
@@ -871,6 +882,8 @@ function wav(ab){
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 
 /* 起動 */
+$('bMic').innerHTML = I.mic; $('bTakes').innerHTML = I.list; $('bSet').innerHTML = I.set;
+$('bBack').innerHTML = I.back; $('bFwd').innerHTML = I.fwd; $('bClr').innerHTML = I.x; $('sheetClose').innerHTML = I.x;
 ui();
 requestAnimationFrame(frame);
 (async () => {
