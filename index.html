@@ -33,8 +33,12 @@ main{flex:1;min-height:170px;position:relative;margin:0 10px;border-radius:14px;
 #empty h1{font-size:30px;font-weight:900;line-height:1.15;margin:0}
 #empty p{margin:0;font-size:14px;max-width:26em}
 .pri{background:var(--ink);color:#fff}
-#score{position:absolute;bottom:8px;right:8px;display:flex;gap:6px;align-items:baseline;background:rgba(255,255,255,.92);border:1.5px solid var(--line);border-radius:10px;padding:2px 10px;pointer-events:none}
+#score{position:absolute;bottom:8px;right:8px;display:flex;flex-direction:column;align-items:flex-end;max-width:calc(100% - 16px);background:rgba(255,255,255,.92);border:1.5px solid var(--line);border-radius:10px;padding:2px 10px;pointer-events:none}
+#scoreRow{display:flex;gap:6px;align-items:baseline}
+#scoreRow[hidden]{display:none}
 #score small{font-size:11px}
+#techV{font-size:11px;color:var(--red);line-height:1.4;text-align:right}
+#techV:empty{display:none}
 #score b{font-size:18px;font-weight:900}
 #lyr{padding:8px 14px 0;text-align:center}
 #l1{font-size:24px;font-weight:900;line-height:1.35;min-height:1.35em;white-space:nowrap;overflow:hidden}
@@ -87,6 +91,8 @@ textarea{width:100%;min-height:9em;font:inherit;font-size:16px;border-radius:14p
 .list li.sel .grow{background:var(--ink);color:#fff}
 .grow{flex:1;justify-content:flex-start;text-align:left;padding:8px 12px;line-height:1.35;overflow:hidden}
 .grow span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tq{display:block;font-size:11px;color:var(--red);white-space:normal}
+.list li.sel .tq{color:#ff8a93}
 .list .ic{padding:0 10px;font-size:13px}
 .sc{margin-left:auto;padding-left:8px;font-weight:900}
 .row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
@@ -130,7 +136,7 @@ progress{width:100%;accent-color:var(--ink)}
     <p>イヤホン推奨</p>
   </div>
   <section id="info" aria-live="off"><b id="tgt" aria-label="お手本の音">–</b><b id="you" aria-label="あなたの音">–</b><span id="cent"></span></section>
-  <div id="score" hidden><small>一致率</small><b id="scoreV"></b></div>
+  <div id="score" hidden><div id="scoreRow"><small>一致率</small><b id="scoreV"></b></div><div id="techV"></div></div>
 </main>
 <div id="lyr" hidden><div id="l1"></div><div id="l2"></div></div>
 <canvas id="ov" aria-label="曲全体。タップで移動"></canvas>
@@ -219,14 +225,14 @@ onmessage = e => {
   const {x, sr} = e.data; let pk = 0;
   for (let i = 0; i < x.length; i++){ const a = Math.abs(x[i]); if (a > pk) pk = a; }
   const W = Math.round(sr * .032), tmin = Math.floor(sr / 1100), tmax = Math.ceil(sr / 70), hop = Math.round(sr * .02), d = new Float32Array(tmax + 2);
-  const n = Math.max(0, Math.floor((x.length - W - tmax) / hop)), out = new Float32Array(n), th = pk * .04;
+  const n = Math.max(0, Math.floor((x.length - W - tmax) / hop)), out = new Float32Array(n), cf = new Float32Array(n), th = pk * .04;
   for (let i = 0; i < n; i++){
     const o = i * hop; let en = 0;
     for (let j = 0; j < W; j++) en += x[o + j] * x[o + j];
-    if (Math.sqrt(en / W) > th){ const f = yin(x, o, W, tmin, tmax, sr, d, .2); if (f > 0) out[i] = 69 + 12 * Math.log2(f / 440); }
+    if (Math.sqrt(en / W) > th){ const f = yin(x, o, W, tmin, tmax, sr, d, .2); if (f > 0){ out[i] = 69 + 12 * Math.log2(f / 440); cf[i] = 1 - d[Math.min(tmax, Math.round(sr / f))]; } }
     if (i % 300 === 0) postMessage({p: i / n});
   }
-  postMessage({out, hop: hop / sr, off: (W + tmax) / 2 / sr}, [out.buffer]);
+  postMessage({out, cf, hop: hop / sr, off: (W + tmax) / 2 / sr}, [out.buffer, cf.buffer]);
 };`;
 function runWorker(x, sr){
   return new Promise((res, rej) => {
@@ -236,20 +242,41 @@ function runWorker(x, sr){
     w.postMessage({x, sr}, [x.buffer]);
   });
 }
-// フレーム列 → 音符（半音単位）
-function seg(mid, hop, off){
-  const n = mid.length, m = new Float32Array(n);
-  for (let i = 0; i < n; i++){ if (!mid[i]) continue; const w = []; for (let k = -2; k <= 2; k++){ const v = mid[i + k]; if (v) w.push(v); } w.sort((a, b) => a - b); m[i] = w[w.length >> 1]; }
-  const notes = []; let cur = null;
+const median = a => { if (!a.length) return 0; const b = Array.from(a).sort((x, y) => x - y); return b[b.length >> 1]; };
+// 音程の列をきれいにする：自信のない音・短いノイズ・オクターブの取り違え・ハモりなどの飛び離れた音を除く
+function cleanPitch(mid, cf){
+  const n = mid.length, p = Float32Array.from(mid);
+  if (cf) for (let i = 0; i < n; i++) if (p[i] && cf[i] < .86) p[i] = 0;
+  const runs = () => { const r = []; for (let i = 0; i < n;){ if (!p[i]){ i++; continue; } let j = i; while (j < n && p[j]) j++; r.push([i, j]); i = j; } return r; };
+  for (const [a, b] of runs()) if (b - a < 5) p.fill(0, a, b);
+  // 前後1秒の中央値から見てオクターブずれた所を直す
+  const loc = new Float32Array(n);
+  for (let i = 0; i < n; i += 5){ const w = []; for (let k = Math.max(0, i - 50); k < Math.min(n, i + 50); k += 2) if (p[k]) w.push(p[k]); const m = median(w); for (let k = i; k < Math.min(n, i + 5); k++) loc[k] = m; }
+  for (let i = 0; i < n; i++){ if (!p[i] || !loc[i]) continue; const d = p[i] - loc[i]; if (Math.abs(d - 12) < 1.5) p[i] -= 12; else if (Math.abs(d + 12) < 1.5) p[i] += 12; }
+  // 短くて周りから大きく外れたかたまり（ノイズ・ハモり）を除く
+  for (const [a, b] of runs()){ const m = median(p.subarray(a, b)); if (b - a < 15 && loc[a] && Math.abs(m - loc[a]) > 6) p.fill(0, a, b); }
+  const all = []; for (let i = 0; i < n; i++) if (p[i]) all.push(p[i]);
+  if (all.length > 50){ all.sort((x, y) => x - y); const lo = all[Math.floor(all.length * .03)] - 5, hi = all[Math.floor(all.length * .97)] + 5; for (let i = 0; i < n; i++) if (p[i] && (p[i] < lo || p[i] > hi)) p[i] = 0; }
+  return p;
+}
+// フレーム列 → 音符。ビブラート（1周期 ≈ 0.18秒）をならしてから、0.7半音以上の変化が80ms続いた所で区切る
+function seg(mid, hop, off, cf){
+  const p = cleanPitch(mid, cf), n = p.length, K = Math.max(2, Math.round(.09 / hop)), sm = new Float32Array(n);
+  for (let i = 0; i < n; i++){ if (!p[i]) continue; let s = 0, c = 0; for (let k = i; k >= Math.max(0, i - K) && p[k]; k--){ s += p[k]; c++; } for (let k = i + 1; k <= Math.min(n - 1, i + K) && p[k]; k++){ s += p[k]; c++; } sm[i] = s / c; }
+  const notes = [], need = Math.max(2, Math.round(.08 / hop));
+  const close = (a, b) => { if ((b - a) * hop < .08) return; const mm = Math.round(median(p.subarray(a, b))); if (mm >= 40 && mm <= 88) notes.push({s: a * hop + off, e: b * hop + off, m: mm}); };
+  let a = -1, sum = 0, c = 0, dev = 0;
   for (let i = 0; i <= n; i++){
-    const v = i < n ? m[i] : 0;
-    if (cur && v && Math.abs(v - cur.sum / cur.c) < .6){ cur.sum += v; cur.c++; cur.e = i + 1; continue; }
-    if (cur){ const mm = Math.round(cur.sum / cur.c); if (cur.c >= 4 && mm >= 40 && mm <= 88) notes.push({s: cur.s * hop + off, e: cur.e * hop + off, m: mm}); cur = null; }
-    if (v) cur = {s: i, e: i + 1, sum: v, c: 1};
+    const v = i < n ? sm[i] : 0;
+    if (!v){ if (a >= 0) close(a, i); a = -1; dev = 0; continue; }
+    if (a < 0){ a = i; sum = v; c = 1; dev = 0; continue; }
+    if (Math.abs(v - sum / c) > .7){ if (++dev >= need){ const b = i - dev + 1; close(a, b); a = b; sum = 0; c = 0; for (let k = b; k <= i; k++){ sum += sm[k]; c++; } dev = 0; } }
+    else { dev = 0; sum += v; c++; }
   }
+  // 同じ高さで隙間の小さい音はつなぐ。前後とくっついた0.1秒未満の音（音のつなぎ目）は捨てる
   const out = [];
-  for (const x of notes){ const l = out[out.length - 1]; if (l && l.m === x.m && x.s - l.e < .07) l.e = x.e; else out.push(x); }
-  return out;
+  for (const x of notes){ const l = out[out.length - 1]; if (l && l.m === x.m && x.s - l.e < .08) l.e = x.e; else out.push(x); }
+  return out.filter((x, i) => x.e - x.s >= .1 || !((out[i - 1] && x.s - out[i - 1].e < .05) || (out[i + 1] && out[i + 1].s - x.e < .05)));
 }
 function mono(notes){
   notes.sort((a, b) => a.s - b.s || a.m - b.m);
@@ -381,6 +408,78 @@ function bins(pts){
   return {g, c};
 }
 function scoreOf(b){ let g = 0, c = 0; for (let i = 0; i < b.c.length; i++){ g += b.g[i]; c += b.c[i]; } return c > 10 ? Math.round(g / c * 100) : null; }
+/* ---------- テクニック判定（ビブラート・しゃくり・フォール・こぶし・ロングトーン） ---------- */
+const TECH = {vib: 'ビブラート', shak: 'しゃくり', fall: 'フォール', kob: 'こぶし', long: 'ロングトーン'};
+function techs(p){
+  const ev = [], T = [], M = [];
+  for (let i = 0; i < p.length; i += 2){ T.push(p[i] - P.lat); M.push(p[i + 1]); }
+  let a = 0;
+  for (let i = 1; i <= T.length; i++){ if (i < T.length && T[i] - T[i - 1] < .1) continue; if (i - a >= 6) runTech(T.slice(a, i), M.slice(a, i), ev); a = i; }
+  return ev.sort((x, y) => x.t - y.t);
+}
+// 声が途切れずに続いている1かたまりの中でテクニックを探す
+function runTech(t, m, ev){
+  const n = t.length;
+  for (let i = 1; i < n; i++){ const d = m[i] - m[i - 1]; if (Math.abs(d) > 9) for (let k = i; k < n; k++) m[k] -= 12 * Math.round(d / 12); }
+  // 流れ（±0.1秒の平均＝ビブラート1周期分）と、そこからの揺れ
+  const tr = new Float64Array(n), r = new Float64Array(n);
+  for (let i = 0, lo = 0, hi = 0, sum = 0; i < n; i++){
+    while (hi < n && t[hi] <= t[i] + .1) sum += m[hi++];
+    while (t[lo] < t[i] - .1) sum -= m[lo++];
+    tr[i] = sum / (hi - lo); r[i] = m[i] - tr[i];
+  }
+  const at = (tt, k) => ev.push({t: tt, k, m: m[Math.max(0, Math.min(n - 1, t.findIndex(x => x >= tt)))]});
+  // ビブラート：4.2〜9Hz・深さ0.12〜1.3半音の揺れが2周期以上
+  const cr = []; let sg = 0, pk = 0;
+  for (let i = 0; i < n; i++){ const v = r[i]; pk = Math.max(pk, Math.abs(v)); if ((sg >= 0 && v < -.06) || (sg <= 0 && v > .06)){ cr.push({t: t[i], pk}); pk = 0; sg = v > 0 ? 1 : -1; } }
+  const vibs = [];
+  for (let k = 1, st = -1; k <= cr.length; k++){
+    const ok = k < cr.length && (h => h >= .05 && h <= .125)(cr[k].t - cr[k - 1].t) && cr[k].pk >= .12 && cr[k].pk <= 1.3;
+    if (ok){ if (st < 0) st = k - 1; continue; }
+    if (st >= 0 && k - 1 - st >= 4 && cr[k - 1].t - cr[st].t >= .35) vibs.push([cr[st].t, cr[k - 1].t]);
+    st = -1;
+  }
+  for (const [a, b] of vibs){ at(a, 'vib'); ev[ev.length - 1].e = b; }
+  const inVib = tt => vibs.some(([a, b]) => tt >= a - .1 && tt <= b + .1);
+  // 安定して伸ばしている区間
+  const sts = [];
+  for (let i = 1, s0 = 0, ss = tr[0], sc = 1; i <= n; i++){
+    if (i < n && Math.abs(tr[i] - ss / sc) < .5){ ss += tr[i]; sc++; continue; }
+    if (t[i - 1] - t[s0] >= .15) sts.push({a: s0, b: i - 1, c: ss / sc});
+    if (i < n){ s0 = i; ss = tr[i]; sc = 1; }
+  }
+  sts.forEach((S, k) => {
+    const d = t[S.b] - t[S.a];
+    if (d >= 1.5){ at(t[S.a], 'long'); ev[ev.length - 1].e = t[S.b]; }
+    // しゃくり：伸ばす音の手前0.3秒以内に、低い所からずり上げて入っている
+    if (d >= .2 && S.a > 0){
+      let q = S.a; const from = Math.max(k ? sts[k - 1].b + 1 : 0, 0);
+      while (q > from && t[q - 1] >= t[S.a] - .3) q--;
+      if (S.a - q >= 2){ let mn = 1e9, mi = q; for (let i = q; i < S.a; i++) if (m[i] < mn){ mn = m[i]; mi = i; } let mid = 0; for (let i = mi; i < S.a; i++) if (m[i] > mn + .3 && m[i] < S.c - .3) mid++;
+        const fromPrev = k && Math.abs(mn - sts[k - 1].c) < .5; // 前の音から段で上がっただけ
+        if (S.c - mn >= .7 && S.c - mn <= 4 && mi < q + (S.a - q) * .6 && m[S.a - 1] > mn + .3 && mid >= 1 && !fromPrev) at(t[q], 'shak'); }
+    }
+    // フォール：最後に伸ばした音の終わりで、0.5秒以内にすっと下がって声が終わる
+    if (k === sts.length - 1 && d >= .25 && S.b < n - 2 && t[n - 1] - t[S.b] <= .5){ let mn = 1e9; for (let i = S.b + 1; i < n; i++) mn = Math.min(mn, m[i]); if (S.c - mn >= 1.2) at(t[S.b + 1], 'fall'); }
+  });
+  // こぶし：伸ばしている途中で0.25秒以内にくっと揺らして元の高さに戻る（ビブラート中は除く）
+  let lastK = -1;
+  for (let i = 0, j0 = 0; i < n; i++){
+    if (t[i] - lastK < .3 || inVib(t[i])) continue;
+    const bef = [], aft = [];
+    for (let k = i; k >= 0 && t[k] >= t[i] - .35; k--) if (t[k] <= t[i] - .12) bef.push(m[k]);
+    for (let k = i; k < n && t[k] <= t[i] + .35; k++) if (t[k] >= t[i] + .12) aft.push(m[k]);
+    if (bef.length < 3 || aft.length < 3) continue;
+    const b0 = median(bef), b1 = median(aft); if (Math.abs(b0 - b1) > .5) continue;
+    const base = (b0 + b1) / 2, ex = m[i] - base;
+    if (Math.abs(ex) < .7 || Math.abs(ex) > 3) continue;
+    let a = i, b = i; while (a > 0 && Math.abs(m[a - 1] - base) >= .5) a--; while (b < n - 1 && Math.abs(m[b + 1] - base) >= .5) b++;
+    if (b - a >= 1 && t[b] - t[a] <= .25){ at(t[a], 'kob'); lastK = t[i]; }
+  }
+}
+const techCount = ev => { const c = {}; for (const e of ev || []) c[e.k] = (c[e.k] || 0) + 1; return c; };
+const techStr = c => Object.keys(TECH).filter(k => c?.[k]).map(k => TECH[k] + ' ' + c[k]).join('　');
+
 function weakSpots(b){
   const cand = [];
   for (let i = 0; i + 5 <= b.c.length; i++){ let g = 0, c = 0; for (let k = i; k < i + 5; k++){ g += b.g[k]; c += b.c[k]; } if (c >= 40) cand.push({s: i, sc: g / c}); }
@@ -398,7 +497,7 @@ function computeR(){
   buildL();
   refreshTake();
 }
-function refreshTake(){ if (take){ take.bins = bins(take.P); take.score = scoreOf(take.bins); } renderWeak(); }
+function refreshTake(){ if (take){ take.bins = bins(take.P); take.score = scoreOf(take.bins); take.tech = techs(take.P); } renderWeak(); }
 
 /* 再生 */
 function startFrom(){
@@ -510,24 +609,24 @@ function closeMic(){
 }
 function onAudio(e){
   const x = e.inputBuffer.getChannelData(0), sr = ctx.sampleRate, d = Math.max(1, Math.round(sr / 16000)), srd = sr / d;
-  const L = Math.floor(x.length / d);
-  ring.copyWithin(0, L);
-  let en = 0;
-  for (let i = 0; i < L; i++){ let s = 0; for (let k = 0; k < d; k++) s += x[i * d + k]; s /= d; ring[1024 - L + i] = s; }
   const W = Math.round(srd * .032), tmax = Math.ceil(srd / 70), tmin = Math.floor(srd / 1100), o = 1024 - W - tmax - 1;
-  for (let j = 0; j < W; j++) en += ring[o + j] * ring[o + j];
-  const tc = ctx.currentTime - (W + tmax) / 2 / srd;
-  let m = 0;
-  if (Math.sqrt(en / W) > .006){ const f = yin(ring, o, W, tmin, tmax, srd, scratch, .15); if (f > 60 && f < 1200) m = 69 + 12 * Math.log2(f / 440); }
-  cur = m ? {m, at: performance.now()} : cur;
-  if (playing && live){
-    if (rec){
-      const c0 = ctx.currentTime - x.length / sr, sa = songAt(c0);
-      if (live.cap0 == null && sa != null){ live.cap0 = c0; live.t0 = sa; }
-      if (live.cap0 != null){ live.chunks.push(Float32Array.from(x)); live.n += x.length; }
-    }
-    const st = songAt(tc);
-    if (m && st != null && (!rec || live.cap0 != null)) live.pts.push(st, m);
+  const half = x.length / 2, L = Math.floor(half / d), cEnd = ctx.currentTime;
+  if (playing && live && rec){
+    const c0 = cEnd - x.length / sr, sa = songAt(c0);
+    if (live.cap0 == null && sa != null){ live.cap0 = c0; live.t0 = sa; }
+    if (live.cap0 != null){ live.chunks.push(Float32Array.from(x)); live.n += x.length; }
+  }
+  // ビブラートなどを捉えられるよう、1回の受け取りで2回（約47回/秒）音程を測る
+  for (let h = 0; h < 2; h++){
+    ring.copyWithin(0, L);
+    for (let i = 0; i < L; i++){ let s = 0; for (let k = 0; k < d; k++) s += x[h * half + i * d + k]; ring[1024 - L + i] = s / d; }
+    let en = 0;
+    for (let j = 0; j < W; j++) en += ring[o + j] * ring[o + j];
+    const tc = cEnd - (1 - h) * half / sr - (W + tmax) / 2 / srd;
+    let m = 0;
+    if (Math.sqrt(en / W) > .006){ const f = yin(ring, o, W, tmin, tmax, srd, scratch, .15); if (f > 60 && f < 1200) m = 69 + 12 * Math.log2(f / 440); }
+    cur = m ? {m, at: performance.now()} : cur;
+    if (playing && live){ const st = songAt(tc); if (m && st != null && (!rec || live.cap0 != null)) live.pts.push(st, m); }
   }
 }
 
@@ -539,11 +638,11 @@ async function saveTake(lv){
   let k = 0, acc = 0, c = 0;
   for (const ch of lv.chunks) for (let i = 0; i < ch.length; i++){ acc += ch[i]; if (++c === f){ pcm[k++] = Math.max(-1, Math.min(1, acc / f)) * 32767; acc = 0; c = 0; } }
   const pts = Float32Array.from(lv.pts), b = bins(pts);
-  const t = {id: String(Date.now()), songId: song.rec.id, created: Date.now(), t0: lv.t0, sr: sr / f, pcm: pcm.buffer, pts: pts.buffer, start: lv.t0, end: lv.t0 + lv.n / sr, score: scoreOf(b)};
+  const t = {id: String(Date.now()), songId: song.rec.id, created: Date.now(), t0: lv.t0, sr: sr / f, pcm: pcm.buffer, pts: pts.buffer, start: lv.t0, end: lv.t0 + lv.n / sr, score: scoreOf(b), tech: techCount(techs(pts))};
   try { await put('takes', t); } catch { toast('保存できませんでした（容量不足かもしれません）'); return; }
   if (live === lv) live = null;
   selectTake(t, playing);
-  toast('テイクを保存しました' + (t.score != null ? `（一致率 ${t.score}%）` : ''));
+  toast('テイクを保存しました' + (t.score != null ? `　一致率 ${t.score}%` : '') + (techStr(t.tech) ? '　' + techStr(t.tech) : ''), 4000);
   if (!$('sheet').hidden && sheetKind === 'takes') renderTakes();
 }
 function loadTake(t){
@@ -608,8 +707,8 @@ async function extractFrom(buf, name){
     const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500;
     src.connect(hp); hp.connect(lp); lp.connect(oc.destination); src.start();
     const r = await oc.startRendering();
-    const {out, hop, off} = await runWorker(r.getChannelData(0).slice(), r.sampleRate);
-    const notes = seg(out, hop, off);
+    const {out, cf, hop, off} = await runWorker(r.getChannelData(0).slice(), r.sampleRate);
+    const notes = seg(out, hop, off, cf);
     setRef(notes, name);
     busy(); toast(`お手本メロディを ${notes.length} 音 取り出しました`);
   } catch (e){ busy(); toast('解析に失敗しました'); }
@@ -641,38 +740,62 @@ function parseLyr(str){
 }
 const lrcT = t => { const m = Math.floor(t / 60); return `[${String(m).padStart(2, '0')}:${(t - m * 60).toFixed(2).padStart(5, '0')}]`; };
 const serLyr = ls => ls.map(l => (l.t != null ? lrcT(l.t) : '') + l.x).join('\n');
-function phrases(R, a, b){
-  const out = [];
-  for (const n of R){ if (n.s < a || n.s >= b) continue; const l = out[out.length - 1]; if (l && n.s - l.e < .45){ l.e = n.e; l.n.push(n); } else out.push({s: n.s, e: n.e, n: [n]}); }
-  return out;
+// 1行を歌うのに使う音のおおよその数（かなは1、漢字は約2、小さい字・っ・ーは0）
+function mora(x){
+  let m = 0;
+  x = x.replace(/[A-Za-z']+/g, w => { m += Math.max(1, (w.match(/[aeiouy]+/gi) || []).length); return ''; });
+  for (const c of x){ if (SMALL.includes(c) || 'っッー'.includes(c) || ZW.test(c)) continue; m += c === 'ん' || c === 'ン' ? .6 : /[㐀-鿿々]/.test(c) ? 1.8 : /[0-9０-９]/.test(c) ? 1.5 : 1; }
+  return Math.max(1, m);
 }
-// フレーズの数を行数に合わせる（近いものはくっつけ、長いものは一番大きな切れ目で分ける）
-function fitCount(ph, L){
-  ph = ph.map(p => ({...p, n: [...p.n]}));
-  while (ph.length > L){ let k = 0, g = 1e9; for (let i = 0; i < ph.length - 1; i++){ const d = ph[i + 1].s - ph[i].e; if (d < g){ g = d; k = i; } } const a = ph[k], b = ph[k + 1]; ph.splice(k, 2, {s: a.s, e: b.e, n: a.n.concat(b.n)}); }
-  while (ph.length < L){
-    let k = -1, best = 0; ph.forEach((p, i) => { if (p.n.length >= 2 && p.e - p.s > best){ best = p.e - p.s; k = i; } });
-    if (k < 0) break;
-    const p = ph[k], len = p.n.length; let j = 1, g = -1e9;
-    for (let i = 1; i < len; i++){ const d = p.n[i].s - p.n[i - 1].e - .3 * Math.abs(i / len - .5); if (d > g){ g = d; j = i; } }
-    ph.splice(k, 1, {s: p.s, e: p.n[j - 1].e, n: p.n.slice(0, j)}, {s: p.n[j].s, e: p.e, n: p.n.slice(j)});
+// 歌詞の行をお手本の音符に自動で割り当てる（動的計画法）
+// 行ごとの音の数が字数に見合うこと、行の切れ目が音の途切れる所に来ることを重視し、前奏・間奏・ハモりの音は飛ばしてよい
+function alignLines(ls, R){
+  const N = R.length, L = ls.length; if (!L || N < L) return null;
+  const Mo = ls.map(l => mora(l.x)), INF = 1e18;
+  // bd[i]：音 i の前が切れ目でない時の罰（i = 0 と N は曲の端）
+  const bd = new Float64Array(N + 1), gp = new Float64Array(N + 1);
+  for (let i = 0; i <= N; i++){ const g = i <= 0 || i >= N ? 9 : R[i].s - R[i - 1].e; gp[i] = g; bd[i] = 2.5 * Math.exp(-Math.max(0, g) / .25); }
+  let ratio = N / Mo.reduce((a, b) => a + b, 0), spans = null;
+  for (let it = 0; it < 2; it++){
+    const P = [], S = [];
+    let B = new Float64Array(N + 1), Bs = new Int32Array(N + 1);
+    for (let j = 0; j <= N; j++){ B[j] = j * .05; Bs[j] = -1; }
+    for (let i = 0; i < L; i++){
+      const E = Mo[i] * ratio, span = Math.ceil(E * 2.5 + 8), cur = new Float64Array(N + 1).fill(INF), arg = new Int32Array(N + 1).fill(-1);
+      for (let j = 0; j < N; j++){
+        if (B[j] >= INF) continue;
+        const base = B[j] + bd[j] + (ls[i].t != null ? Math.min(60, ((R[j].s - ls[i].t) / .4) ** 2) : 0);
+        let mg = 0;
+        for (let k = j + 1; k <= Math.min(N, j + span); k++){
+          if (k > j + 1 && gp[k - 1] > mg) mg = gp[k - 1];
+          const c = k - j, dd = R[k - 1].e - R[j].s;
+          const cost = base + (c - E) * (c - E) / (E + 2) + bd[k] + (mg > 1.2 ? (mg - 1.2) * 6 : 0) + (dd > 14 ? dd - 14 : 0);
+          if (cost < cur[k]){ cur[k] = cost; arg[k] = j; }
+        }
+      }
+      P.push(arg);
+      const nB = new Float64Array(N + 1), nS = new Int32Array(N + 1);
+      for (let j = 0; j <= N; j++){ const a = j ? nB[j - 1] + .3 : INF; if (cur[j] <= a){ nB[j] = cur[j]; nS[j] = j; } else { nB[j] = a; nS[j] = nS[j - 1]; } }
+      S.push(nS); B = nB;
+    }
+    let k = -1, best = INF;
+    for (let e = 1; e <= N; e++){ const c = B[e] + (N - e) * .05; if (B[e] < INF && c < best){ best = c; k = S[L - 1][e]; } }
+    if (k < 0) return null;
+    spans = new Array(L);
+    for (let i = L - 1; i >= 0; i--){ const j = P[i][k]; if (j < 0) return null; spans[i] = [j, k]; if (i) k = S[i - 1][j]; }
+    ratio = spans.reduce((a, [j, k]) => a + k - j, 0) / Mo.reduce((a, b) => a + b, 0);
   }
-  return ph;
+  return spans;
 }
 function buildL(){
   if (!song) return;
   const ls = parseLyr(song.rec.lyr); song.L = null; lyrKey = '';
   if (!ls.length) return;
   const R = song.R || [], D = dur() || (R.length ? R[R.length - 1].e + 5 : 300);
-  for (let i = 0; i < ls.length;){
-    if (ls[i].t != null){ i++; continue; }
-    let j = i; while (j < ls.length && ls[j].t == null) j++;
-    const k0 = i > 0 ? i - 1 : i, a = i > 0 ? ls[i - 1].t - .3 : 0, b = j < ls.length ? ls[j].t - .2 : D;
-    const ph = fitCount(phrases(R, a, b), j - k0);
-    for (let k = i; k < j; k++){ const p = ph[k - k0]; if (p) ls[k].t = p.s; }
-    i = j;
-  }
-  // 音符が足りず決まらなかった行は前後の間に均等に並べる
+  let spans = null;
+  if (ls.some(l => l.t == null)) spans = alignLines(ls, R);
+  if (spans) spans.forEach(([j], i) => { ls[i].t = R[j].s; });
+  // お手本がない時は前後の間に均等に並べる
   for (let i = 0; i < ls.length;){
     if (ls[i].t != null){ i++; continue; }
     let j = i; while (j < ls.length && ls[j].t == null) j++;
@@ -683,7 +806,7 @@ function buildL(){
   for (let i = 1; i < ls.length; i++) if (ls[i].t <= ls[i - 1].t) ls[i].t = ls[i - 1].t + .5;
   song.L = ls.map((l, k) => {
     const s = l.t, nx = k + 1 < ls.length ? ls[k + 1].t : D;
-    const notes = R.filter(n => n.s >= s - .25 && n.s < nx - .25);
+    const notes = spans ? R.slice(spans[k][0], spans[k][1]) : R.filter(n => n.s >= s - .25 && n.s < nx - .25);
     let acc = 0; const ch = [...l.x].map(c => { const w = cw(c), o = {c, w, b: acc}; acc += w; return o; });
     const C = acc || 1, N = notes.length, lab = new Array(N).fill('');
     let last = -1;
@@ -848,6 +971,19 @@ function drawMain(){
     }
   }
   g.globalAlpha = 1;
+  // テクニックの印
+  g.font = '700 11px "Noto Sans JP",system-ui'; g.textBaseline = 'top'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.lineJoin = 'round';
+  for (const evs of [live && live.pts.length ? live.tech : take?.tech]){
+    for (const e of evs || []){
+      if ((e.e ?? e.t) < x0 || e.t > x1) continue;
+      let m = e.m; const r = refAt(e.t);
+      if (P.fold){ if (r != null) m -= 12 * Math.round((m - r) / 12); else { while (m > hi) m -= 12; while (m < lo) m += 12; } }
+      const x = X(e.t), y = Math.max(2, Math.min(h - 16, Y(m) + 8));
+      if (e.e != null){ g.fillStyle = 'rgba(230,0,18,.55)'; g.fillRect(x, y - 3, Math.max(2, X(e.e) - x), 2); }
+      g.strokeText(TECH[e.k], x, y); g.fillStyle = '#e60012'; g.fillText(TECH[e.k], x, y);
+    }
+  }
+  g.textBaseline = 'middle';
   // 再生位置
   g.font = '700 11px "Noto Sans JP",system-ui'; g.textBaseline = 'middle';
   for (const [m, y] of oct){ const s = nn(m), lw = g.measureText(s).width; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(2, y - 7, lw + 4, 14); g.fillStyle = '#111'; g.fillText(s, 4, y); }
@@ -885,7 +1021,8 @@ function info(){
   if (m != null && r != null){ const d = Math.round((m - r) * 100); c.textContent = Math.abs(d) <= 50 ? 'OK' : (d > 0 ? `↑ ${d}¢` : `↓ ${-d}¢`); c.style.color = $('you').style.color = COLOR(d / 100); }
   else { c.textContent = ''; $('you').style.color = ''; }
   const sc = live && live.pts.length ? scoreOf(bins(live.pts)) : take?.score;
-  $('score').hidden = sc == null; $('scoreV').textContent = sc == null ? '' : sc + '%';
+  const ts = techStr(techCount(live && live.pts.length ? live.tech : take?.tech));
+  $('score').hidden = sc == null && !ts; $('scoreRow').hidden = sc == null; $('scoreV').textContent = sc == null ? '' : sc + '%'; $('techV').textContent = ts;
   $('tNow').textContent = fmt(t);
 }
 let lastInfo = 0, vC = null;
@@ -903,6 +1040,7 @@ function frame(ts){
     if (loopOn && A != null && B != null && pos >= B) loopBack();
     else if (dur() && pos >= dur()){ stop(); pos = dur(); }
   }
+  if (live && live.pts.length && ts - (live.techAt || 0) > 400){ live.techAt = ts; live.tech = techs(live.pts); }
   drawMain(); drawOv(); drawLyr();
   if (ts - lastInfo > 80){ info(); lastInfo = ts; }
   requestAnimationFrame(frame);
@@ -1014,7 +1152,7 @@ async function renderTakes(){
   <h2>テイク</h2>
   <ul class="list">
     <li class="${take ? '' : 'sel'}"><button class="grow" data-take="">伴奏のみ</button></li>
-    ${list.map(t => `<li class="${take?.id === t.id ? 'sel' : ''}"><button class="grow" data-take="${esc(t.id)}"><span class="n">${d(t.created)}　${fmt(t.start)}–${fmt(t.end)}</span><span class="sc">${t.score == null ? '' : t.score + '%'}</span></button>
+    ${list.map(t => `<li class="${take?.id === t.id ? 'sel' : ''}"><button class="grow" data-take="${esc(t.id)}"><span class="n">${d(t.created)}　${fmt(t.start)}–${fmt(t.end)}${techStr(t.tech) ? `<small class="tq">${techStr(t.tech)}</small>` : ''}</span><span class="sc">${t.score == null ? '' : t.score + '%'}</span></button>
       <button class="ic" data-asref="${esc(t.id)}">お手本に</button><button class="ic" data-export="${esc(t.id)}" aria-label="書き出し">${I.save}</button><button class="ic" data-deltake="${esc(t.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}
   </ul>`;
 }
@@ -1039,6 +1177,8 @@ function renderSet(){
   <ul class="tips">
     <li>聴き返して声が遅れるなら「声のタイミング」を大きく</li>
     <li>黒＝合っている　赤＝ずれている</li>
+    <li>赤い小さな文字は判定したテクニック（ビブラート・しゃくり・フォール・こぶし・ロングトーン）</li>
+    <li>お手本を前の版で作った曲は「ボーカル」で読み込み直すと、ノイズやビブラートの乱れが減ります</li>
   </ul>`;
 }
 let lyrT;
@@ -1127,7 +1267,7 @@ requestAnimationFrame(frame);
   if (q.get('yt')){ history.replaceState(null, '', location.pathname); try { await addYT(q.get('yt'), q.get('name') || ''); return; } catch {} }
   try { const id = localStorage.getItem('kp-last'); if (id){ const r = await get('songs', id); if (r) await openSong(r); } } catch {}
 })();
-window.__kp = {parseMidi, seg, yin, parseLyr, mp4Lyr, get L(){ return song?.L; }, get state(){ let y = null; try { y = yt?.getCurrentTime(); } catch {} return {song: !!song, R: song?.R?.length, pos, playing, yt: y}; }};
+window.__kp = {parseMidi, seg, yin, techs, parseLyr, alignLines, mora, mp4Lyr, get L(){ return song?.L; }, get state(){ let y = null; try { y = yt?.getCurrentTime(); } catch {} return {song: !!song, R: song?.R?.length, pos, playing, yt: y}; }};
 }
 </script>
 </body>
