@@ -29,7 +29,6 @@ header{display:flex;gap:6px;padding:8px 10px 6px;align-items:center}
 #ytBox iframe{width:100%;height:100%;border:0;display:block}
 main{flex:1;position:relative;margin:0 10px;border-radius:14px;overflow:hidden;background:#fff;border:1.5px solid var(--line);touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%}
-#noref{position:absolute;left:10px;right:10px;bottom:10px;margin:0;padding:8px 12px;border-radius:10px;background:var(--soft);font-size:13px;pointer-events:none}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#fff}
 #empty h1{font-size:30px;font-weight:900;line-height:1.15;margin:0}
 #empty p{margin:0;font-size:14px;max-width:26em}
@@ -43,18 +42,20 @@ main{flex:1;position:relative;margin:0 10px;border-radius:14px;overflow:hidden;b
 #weak{display:flex;gap:6px;overflow-x:auto;flex:1;justify-content:center}
 #weak button{min-height:30px;min-width:0;font-size:12px;padding:0 10px;background:#fff;border:1.5px solid var(--red);color:var(--red);flex:none}
 #loopRow,#tr{display:flex;gap:8px;padding:4px 10px}
-#loopRow button{font-size:15px}
-#bLoop{flex:1;font-size:14px!important}
+#loopRow button{font-size:13px;min-height:44px;padding:0 10px;flex:1}
+#loopRow #bClr{flex:none;width:44px;min-width:44px;padding:0}
+#loopRow svg{width:18px;height:18px}
+#bLoop{flex:1.4!important}
 #bLoop.on{background:var(--red);color:#fff}
 #tr{padding-bottom:12px;align-items:center}
-#tr button{flex:1}
-#tr .big{flex:1.5;min-height:62px;border-radius:18px}
-#tr .big svg{width:30px;height:30px}
+#tr button{flex:1;min-height:52px}
+#tr svg{width:22px;height:22px}
+#tr .big svg{width:24px;height:24px}
 #bPlay{background:var(--ink);color:#fff}
 #bRec{background:#fff;border:2px solid var(--red)}
 #bRec.on{background:var(--red)}
 #sheet{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end}
-#ytBox[hidden],#noref[hidden],#empty[hidden],#sheet[hidden],#busy[hidden],#ready[hidden]{display:none}
+#ytBox[hidden],#empty[hidden],#sheet[hidden],#busy[hidden],#ready[hidden]{display:none}
 .scrim{position:absolute;inset:0;background:rgba(0,0,0,.35)}
 .panel{position:relative;background:#fff;border-radius:20px 20px 0 0;max-height:85dvh;overflow:auto;padding:12px 16px calc(20px + env(safe-area-inset-bottom));user-select:text;-webkit-user-select:text}
 #sheetClose{position:sticky;top:0;float:right;z-index:1}
@@ -99,7 +100,6 @@ progress{width:100%;accent-color:var(--ink)}
 <div id="ytBox" hidden><div id="ytPlayer"></div></div>
 <main id="stage">
   <canvas id="cv"></canvas>
-  <p id="noref" hidden>お手本なし：一度歌って、テイク一覧で「お手本に」を押すと音程バーが出ます</p>
   <div id="empty">
     <h1>歌って、見て、直す。</h1>
     <p>曲の音声ファイルか、YouTube のカラオケ動画の URL を追加</p>
@@ -115,7 +115,7 @@ progress{width:100%;accent-color:var(--ink)}
 <canvas id="ov" aria-label="曲全体。タップで移動"></canvas>
 <div id="times"><span id="tNow">0:00</span><span id="weak"></span><span id="tDur">0:00</span></div>
 <div id="loopRow">
-  <button id="bA" aria-label="ループの開始位置">A</button><button id="bB" aria-label="ループの終了位置">B</button>
+  <button id="bA">ここから</button><button id="bB">ここまで</button>
   <button id="bLoop" aria-label="区間ループ"></button>
   <button id="bClr" aria-label="ループを解除"></button>
 </div>
@@ -158,11 +158,11 @@ const I = {
 };
 
 let toastT;
-function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2600); }
 function busy(msg, p){ $('busy').hidden = !msg; if (msg){ $('busyMsg').textContent = msg; const b = $('busyBar'); if (p == null) b.removeAttribute('value'); else b.value = p; } }
 
 /* ---------- 設定 ---------- */
-const DEF = {music:.8, voice:1, guide:.3, lat:.1, pre:2, zoom:6, fold:true, echo:false};
+const DEF = {music:.8, ytv:1, voice:1, guide:.3, lat:.1, pre:2, zoom:6, fold:true, echo:false};
 let P; try { P = {...DEF, ...JSON.parse(localStorage.getItem('kp-set') || '{}')}; } catch { P = {...DEF}; }
 const saveP = () => { try { localStorage.setItem('kp-set', JSON.stringify(P)); } catch {} };
 
@@ -279,7 +279,7 @@ function ac(){
   return ctx;
 }
 function applyVol(){
-  try { yt?.setVolume?.(Math.round(Math.min(1, P.music) * 100)); } catch {}
+  try { yt?.setVolume?.(Math.round(Math.min(1, P.ytv ?? 1) * 100)); } catch {}
   if (!ctx) return; gM.gain.value = P.music; gV.gain.value = P.voice * (take?.norm || 1); gG.gain.value = P.guide;
 }
 
@@ -370,7 +370,7 @@ function computeR(){
   else song.range = [48, 76];
   refreshTake();
 }
-function refreshTake(){ if (song && $('noref')) $('noref').hidden = !!song.R?.length; if (take){ take.bins = bins(take.P); take.score = scoreOf(take.bins); } renderWeak(); }
+function refreshTake(){ if (take){ take.bins = bins(take.P); take.score = scoreOf(take.bins); } renderWeak(); }
 
 /* 再生 */
 function startFrom(){
@@ -541,6 +541,7 @@ async function openSong(rec, buf){
   }
   pos = 0; A = B = null; loopOn = false; take = null; live = null;
   computeR();
+  if (!song.R.length) setTimeout(() => toast('お手本がまだありません。一度歌って、テイク一覧の「お手本に」を押すと音程バーが出ます', 5000), 800);
   try { localStorage.setItem('kp-last', rec.id); } catch {}
   ui();
 }
@@ -700,13 +701,12 @@ function frame(ts){
 /* ---------- UI ---------- */
 function ui(){
   $('empty').hidden = !!song;
-  $('noref').hidden = !song || !!song.R?.length;
   $('songName').textContent = song ? song.name : '曲を選ぶ';
   $('bPlay').innerHTML = playing && !rec ? PAUSE : PLAY;
   $('bRec').innerHTML = rec ? STOPI : RECI;
   $('bRec').classList.toggle('on', rec);
   $('bMic').classList.toggle('on', !!proc);
-  $('bLoop').innerHTML = I.loop + (A != null && B != null ? `${fmt(A)}–${fmt(B)}` : '');
+  $('bLoop').innerHTML = I.loop + (A != null && B != null ? `${fmt(A)}–${fmt(B)}` : 'くり返し');
   $('bLoop').classList.toggle('on', loopOn && A != null && B != null);
   $('tDur').textContent = fmt(dur());
   $('bTakes').classList.toggle('dot', !!take);
@@ -727,9 +727,9 @@ $('bRec').onclick = () => { if (rec) stop(); else start(true); };
 $('bBack').onclick = () => seekBy(-5);
 $('bFwd').onclick = () => seekBy(5);
 function seekBy(d){ const p = playing, r = rec; const t = Math.max(0, Math.min(dur(), now() + d)); if (p){ stop(); start(r, t); } else pos = t; }
-$('bA').onclick = () => { A = now(); if (B != null && B <= A + .5) B = null; loopOn = B != null; ui(); toast('A（ループ開始）: ' + fmt(A)); };
-$('bB').onclick = () => { B = now(); if (A == null || A >= B - .5) A = Math.max(0, B - 8); loopOn = true; ui(); toast(`${fmt(A)}〜${fmt(B)} をループします`); };
-$('bLoop').onclick = () => { if (A == null || B == null) return toast('再生中に A と B を押すと区間を設定できます'); loopOn = !loopOn; ui(); };
+$('bA').onclick = () => { A = now(); if (B != null && B <= A + .5) B = null; loopOn = B != null; ui(); toast(`${fmt(A)} から。終わりの所で「ここまで」を押すと、その区間をくり返します`); };
+$('bB').onclick = () => { B = now(); if (A == null || A >= B - .5) A = Math.max(0, B - 8); loopOn = true; ui(); toast(`${fmt(A)}〜${fmt(B)} をくり返します`); };
+$('bLoop').onclick = () => { if (A == null || B == null) return toast('再生中に「ここから」「ここまで」を押すと、その区間をくり返せます'); loopOn = !loopOn; ui(); };
 $('bClr').onclick = () => { A = B = null; loopOn = false; ui(); };
 $('bMic').onclick = () => proc ? closeMic() : openMic();
 $('bSong').onclick = () => openSheet('songs');
@@ -796,17 +796,22 @@ async function renderTakes(){
       <button class="ic" data-asref="${esc(t.id)}">お手本に</button><button class="ic" data-export="${esc(t.id)}" aria-label="書き出し">${I.save}</button><button class="ic" data-deltake="${esc(t.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}
   </ul>`;
 }
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const SL = [
-  ['music', '伴奏の音量', 0, 1.5, .05, v => Math.round(v * 100) + '%'],
-  ['voice', '自分の声の音量', 0, 3, .05, v => Math.round(v * 100) + '%'],
-  ['guide', 'ガイドメロディの音量', 0, 1, .05, v => Math.round(v * 100) + '%'],
+  ['ytv', 'YouTube の音量', 0, 1, .05, v => Math.round(v * 100) + '%', 'yt'],
+  ['music', '伴奏（音声ファイル）の音量', 0, 1.5, .05, v => Math.round(v * 100) + '%', 'file'],
+  ['guide', 'ガイドメロディの音量', 0, 2, .05, v => Math.round(v * 100) + '%'],
+  ['voice', '自分の声の音量（聴き返し）', 0, 3, .05, v => Math.round(v * 100) + '%'],
   ['lat', '声のタイミング', 0, .4, .005, v => Math.round(v * 1000) + 'ms'],
   ['pre', '少し前から再生', 0, 5, .5, v => v + '秒'],
   ['zoom', '表示の長さ', 3, 12, .5, v => v + '秒'],
 ];
 function renderSet(){
+  const kind = song?.yt ? 'yt' : song ? 'file' : null;
   $('sheetBody').innerHTML = `<h2>設定</h2>
-  ${SL.map(([k, l, a, b, s, f]) => `<div class="set"><div><span>${l}</span><output id="o_${k}">${f(P[k])}</output></div><input type="range" id="s_${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></div>`).join('')}
+  <h3>音量</h3>
+  ${IOS && kind === 'yt' ? '<p class="mute">iPhone では YouTube の音量をアプリから変えられないため、本体の音量ボタンで調整し、ガイドと声をここで合わせてください。</p>' : ''}
+  ${SL.filter(x => (!x[6] || !kind || x[6] === kind) && !(IOS && x[0] === 'ytv')).map(([k, l, a, b, s, f]) => (k === 'lat' ? '<h3>その他</h3>' : '') + `<div class="set"><div><span>${l}</span><output id="o_${k}">${f(P[k])}</output></div><input type="range" id="s_${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></div>`).join('')}
   <label class="chk"><input type="checkbox" id="c_fold" data-c="fold" ${P.fold ? 'checked' : ''}>オクターブ違いも正解</label>
   <label class="chk"><input type="checkbox" id="c_echo" data-c="echo" ${P.echo ? 'checked' : ''}>エコーキャンセル（スピーカー用）</label>
   <ul class="tips">
