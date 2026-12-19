@@ -33,7 +33,7 @@ main{flex:1;min-height:170px;position:relative;margin:0 10px;border-radius:14px;
 #empty h1{font-size:30px;font-weight:900;line-height:1.15;margin:0}
 #empty p{margin:0;font-size:14px;max-width:26em}
 .pri{background:var(--ink);color:#fff}
-#score{position:absolute;bottom:8px;right:8px;display:flex;flex-direction:column;align-items:flex-end;max-width:calc(100% - 16px);background:rgba(255,255,255,.92);border:1.5px solid var(--line);border-radius:10px;padding:2px 10px;pointer-events:none}
+#score{position:absolute;bottom:8px;right:8px;display:flex;flex-direction:column;align-items:flex-end;max-width:calc(100% - 16px);background:rgba(255,255,255,.92);border:1.5px solid var(--line);border-radius:10px;padding:2px 10px;min-height:0;min-width:0;gap:0;justify-content:center}
 #scoreRow{display:flex;gap:6px;align-items:baseline}
 #scoreRow[hidden]{display:none}
 #score small{font-size:11px}
@@ -44,6 +44,7 @@ main{flex:1;min-height:170px;position:relative;margin:0 10px;border-radius:14px;
 #l1{font-size:24px;font-weight:900;line-height:1.35;min-height:1.35em;white-space:nowrap;overflow:hidden}
 #l2{font-size:15px;color:#8a8a8a;line-height:1.5;min-height:1.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #l1 .d{color:var(--red)}
+#l1 [data-v]{text-decoration:underline dotted #9a9a9a 2px;text-underline-offset:6px}
 #l1 .p{background:linear-gradient(90deg,var(--red) var(--f),var(--ink) var(--f));-webkit-background-clip:text;background-clip:text;color:transparent}
 #info{position:absolute;top:8px;right:8px;display:flex;align-items:baseline;justify-content:flex-end;gap:8px;padding:0 10px;background:rgba(255,255,255,.92);border:1.5px solid var(--line);border-radius:10px;pointer-events:none;font-variant-numeric:tabular-nums}
 #tgt{font-size:18px;font-weight:900;color:#8c8c8c}
@@ -105,6 +106,19 @@ small.yt{background:var(--red);color:#fff;border-radius:6px;padding:0 6px;margin
 input[type=range]{width:100%;height:32px;accent-color:var(--ink)}
 .chk{display:flex;gap:10px;align-items:center;margin:12px 0;font-size:15px}
 .chk input{width:22px;height:22px;accent-color:var(--ink)}
+.ana{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px}
+.ana li{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.ana .ah{display:flex;align-items:center;gap:8px}
+.ana .ah b{font-size:16px;font-weight:900;flex:1}
+.ana .ah i{width:10px;height:10px;border-radius:50%;background:var(--ink);flex:none}
+.ana .lv1 .ah i{background:#9a9a9a}
+.ana .lv2 .ah i{background:var(--red)}
+.ana .lv2{border-color:var(--red)}
+.ana .ah button{min-height:36px;font-size:13px;padding:0 10px}
+.ana .ah svg{width:16px;height:16px}
+.ana p{margin:4px 0 2px;font-size:15px}
+.ana small{display:block;font-size:13px;color:#555;line-height:1.5}
+.panel h2 .big{color:var(--red)}
 .tips{margin:14px 0 0;padding-left:1.2em;font-size:13px}
 .tips li{margin:4px 0}
 #busy,#ready{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:24px}
@@ -136,7 +150,7 @@ progress{width:100%;accent-color:var(--ink)}
     <p>イヤホン推奨</p>
   </div>
   <section id="info" aria-live="off"><b id="tgt" aria-label="お手本の音">–</b><b id="you" aria-label="あなたの音">–</b><span id="cent"></span></section>
-  <div id="score" hidden><div id="scoreRow"><small>一致率</small><b id="scoreV"></b></div><div id="techV"></div></div>
+  <button id="score" hidden aria-label="分析を見る"><div id="scoreRow"><small>一致率</small><b id="scoreV"></b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M9 6l6 6-6 6"/></svg></div><div id="techV"></div></button>
 </main>
 <div id="lyr" hidden><div id="l1"></div><div id="l2"></div></div>
 <canvas id="ov" aria-label="曲全体。タップで移動"></canvas>
@@ -195,7 +209,7 @@ function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.
 function busy(msg, p){ $('busy').hidden = !msg; if (msg){ $('busyMsg').textContent = msg; const b = $('busyBar'); if (p == null) b.removeAttribute('value'); else b.value = p; } }
 
 /* ---------- 設定 ---------- */
-const DEF = {music:.8, ytv:1, voice:1, guide:.3, lat:.1, pre:2, zoom:6, fold:true, echo:false};
+const DEF = {music:.8, ytv:1, voice:1, guide:.3, lat:.1, pre:2, zoom:6, fold:true, echo:false, tune:0, hint:true};
 let P; try { P = {...DEF, ...JSON.parse(localStorage.getItem('kp-set') || '{}')}; } catch { P = {...DEF}; }
 const saveP = () => { try { localStorage.setItem('kp-set', JSON.stringify(P)); } catch {} };
 
@@ -358,7 +372,7 @@ async function showYT(id){
     });
   });
 }
-function hideYT(){ $('ytBox').hidden = true; try { yt?.stopVideo(); } catch {} }
+function hideYT(){ $('ytBox').hidden = true; ytWant = false; try { yt?.stopVideo(); } catch {} }
 function ytDur(){
   try {
     const d = yt.getDuration(); if (song?.yt && d > 0 && Math.abs((song.dur || 0) - d) > .5){ song.dur = d; song.rec.dur = d; saveSong(); buildL(); refreshTake(); ui(); }
@@ -367,6 +381,8 @@ function ytDur(){
 }
 function onYT(e){
   ytState = e.data; ytDur();
+  // アプリが止まっているのに動画が動き出したら止める（動画を直接タップした時なども）
+  if (!ytWant && (e.data === 1 || e.data === 3)){ try { yt.pauseVideo(); } catch {} return; }
   if (!playing || !song?.yt) return;
   if (e.data === 1) ytAnchorNow();
   else if (e.data === 3){ if (ytAnchor){ t0s = now(); ytAnchor = null; } }
@@ -415,6 +431,14 @@ function techs(p){
   for (let i = 0; i < p.length; i += 2){ T.push(p[i] - P.lat); M.push(p[i + 1]); }
   let a = 0;
   for (let i = 1; i <= T.length; i++){ if (i < T.length && T[i] - T[i - 1] < .1) continue; if (i - a >= 6) runTech(T.slice(a, i), M.slice(a, i), ev); a = i; }
+  // お手本がある時は、メロディそのものの上下を技と取り違えないよう、お手本の音が動いていない所の揺れだけを数える
+  if (song?.R?.length) return ev.filter(e => {
+    if (e.k === 'kob'){ const a = refAt(e.t - .15), b = refAt(e.t), c = refAt(e.t + .25); return a != null && a === b && b === c; }
+    if (e.k === 'vib'){ let ch = 0, pr = refAt(e.t); for (let x = e.t; x < e.e; x += .04){ const r = refAt(x); if (r != null && r !== pr){ ch++; pr = r; } } return ch <= 1; }
+    if (e.k === 'shak'){ const a = refAt(e.t), b = refAt(e.t + .3); return a == null || a === b; }
+    if (e.k === 'fall'){ const a = refAt(e.t - .1), b = refAt(e.t + .15); return a == null || b == null || a === b; }
+    return true;
+  }).sort((x, y) => x.t - y.t);
   return ev.sort((x, y) => x.t - y.t);
 }
 // 声が途切れずに続いている1かたまりの中でテクニックを探す
@@ -436,10 +460,10 @@ function runTech(t, m, ev){
   for (let k = 1, st = -1; k <= cr.length; k++){
     const ok = k < cr.length && (h => h >= .05 && h <= .125)(cr[k].t - cr[k - 1].t) && cr[k].pk >= .12 && cr[k].pk <= 1.3;
     if (ok){ if (st < 0) st = k - 1; continue; }
-    if (st >= 0 && k - 1 - st >= 4 && cr[k - 1].t - cr[st].t >= .35) vibs.push([cr[st].t, cr[k - 1].t]);
+    if (st >= 0 && k - 1 - st >= 4 && cr[k - 1].t - cr[st].t >= .35){ let dp = 0; for (let q = st + 1; q < k; q++) dp += cr[q].pk; vibs.push([cr[st].t, cr[k - 1].t, (k - 1 - st) / 2 / (cr[k - 1].t - cr[st].t), dp / (k - 1 - st) * 2]); }
     st = -1;
   }
-  for (const [a, b] of vibs){ at(a, 'vib'); ev[ev.length - 1].e = b; }
+  for (const [a, b, rt, dp] of vibs){ at(a, 'vib'); Object.assign(ev[ev.length - 1], {e: b, rate: rt, depth: dp}); }
   const inVib = tt => vibs.some(([a, b]) => tt >= a - .1 && tt <= b + .1);
   // 安定して伸ばしている区間
   const sts = [];
@@ -494,6 +518,7 @@ function computeR(){
   song.R = (r.ref || []).map(n => ({s: n.s + (r.refShift || 0), e: n.e + (r.refShift || 0), m: n.m + (r.refKey || 0)}));
   if (song.R.length){ const ms = song.R.map(n => n.m).sort((a, b) => a - b), q = k => ms[Math.min(ms.length - 1, Math.max(0, Math.round(k * (ms.length - 1))))]; let lo = q(.02) - 2, hi = q(.98) + 2; while (hi - lo < 14){ lo--; hi++; } song.range = [lo, hi]; }
   else song.range = [48, 76];
+  buildG();
   buildL();
   refreshTake();
 }
@@ -515,26 +540,29 @@ function voice(T, s){
 function ytSeek(s){
   // 再生したまま位置だけ動かす（iPhone で一時停止→再開をスクリプトからすると止められることがあるため）
   t0s = s; pos = s; ytAnchor = null; ytSeekT = performance.now();
-  yt.seekTo(s, true); yt.playVideo();
+  ytWant = true; yt.seekTo(s, true); yt.playVideo();
 }
 async function start(recording, from){
   if (!song) return openSheet('songs');
   ac();
-  if (playing) stop();
+  stop();
+  const gen = ++startGen; // マイクの許可待ちの間にもう一度押された時などは、古い方の開始を取りやめる
   const s = from ?? startFrom();
   if (recording && !proc && song.yt){
     // iPhone はマイクを開く時に動画が止まることがあるため、マイクを先に準備してからもう一度押してもらう
-    if (await openMic()) toast('マイクの準備ができました。もう一度 録音 を押してください');
+    if (await openMic() && gen === startGen) toast('マイクの準備ができました。もう一度 録音 を押してください');
     return;
   }
   if (song.yt){
     if (!yt) return toast('動画を準備しています。少し待ってから押してください');
     ytSeek(s); // タップの直後に呼ぶ必要がある（自動再生の制限）
   }
-  if (recording && !proc && !await openMic()){ if (song.yt) yt.pauseVideo(); return; }
+  if (recording && !proc && !await openMic()){ if (song.yt) ytPause(); return; }
+  if (gen !== startGen) return;
   playing = true; rec = recording; pos = s;
   if (!song.yt){
     const T = ctx.currentTime + .08;
+    for (const n of [srcM, srcV, osc]){ try { n && n.stop(); } catch {} } // 念のため前の音を止める
     srcM = ctx.createBufferSource(); srcM.buffer = song.buf; srcM.connect(gM); srcM.start(T, s);
     t0c = T; t0s = s;
     guide(T, s);
@@ -555,12 +583,24 @@ function loopBack(){
   rec = r; live = proc ? {pts: [], chunks: [], n: 0, cap0: null, t0: 0} : null;
   ytSeek(s);
 }
+let startGen = 0, ytWant = false;
+// YouTube を止める。iPhone では読み込み中などに一時停止が無視されることがあるので、少し後に確かめて止め直す
+function ytPause(){
+  ytWant = false;
+  try { yt?.pauseVideo(); } catch {}
+  for (const [ms, hard] of [[400, false], [1200, true], [2500, true]]) setTimeout(() => {
+    if (ytWant || !yt) return;
+    let st = -1; try { st = yt.getPlayerState(); } catch {}
+    if (st === 1 || st === 3){ try { hard ? (yt.pauseVideo(), yt.seekTo(pos, true), yt.pauseVideo()) : yt.pauseVideo(); } catch {} }
+  }, ms);
+}
 function stop(){
-  if (!playing) return;
+  startGen++;
+  if (!playing){ if (song?.yt && ytWant) ytPause(); return; }
   pos = Math.min(now(), dur() || 1e9);
   for (const n of [srcM, srcV, osc]){ try { n && n.stop(); } catch {} }
   srcM = srcV = osc = null; playing = false;
-  if (song?.yt){ ytAnchor = null; ytState = -2; try { yt.pauseVideo(); } catch {} }
+  if (song?.yt){ ytAnchor = null; ytState = -2; ytPause(); }
   const lv = live, wasRec = rec; rec = false;
   if (wasRec && lv) saveTake(lv);
   else if (lv && lv.pts.length) live = lv; // 録音なしで歌った軌跡は表示だけ残す
@@ -591,6 +631,13 @@ async function openMic(){
   try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {}
   try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: P.echo, noiseSuppression: false, autoGainControl: false}}); }
   catch (e){ toast('マイクの許可が必要です'); return false; }
+  // iPhone はマイクを開くと出力の周波数設定（44.1k⇔48kHz）が切り替わり、先に作った AudioContext のままだと
+  // 声が約1.5半音ずれて（多くは低く）測られることがあるため、止まっている間に作り直す
+  const tr = stream.getAudioTracks()[0]?.getSettings?.().sampleRate;
+  if (!playing && (IOS || (tr && tr !== ctx.sampleRate))){
+    try { ctx.close(); } catch {}
+    ctx = null; ac();
+  }
   micSrc = ctx.createMediaStreamSource(stream);
   proc = ctx.createScriptProcessor(2048, 1, 1);
   const z = ctx.createGain(); z.gain.value = 0;
@@ -624,7 +671,7 @@ function onAudio(e){
     for (let j = 0; j < W; j++) en += ring[o + j] * ring[o + j];
     const tc = cEnd - (1 - h) * half / sr - (W + tmax) / 2 / srd;
     let m = 0;
-    if (Math.sqrt(en / W) > .006){ const f = yin(ring, o, W, tmin, tmax, srd, scratch, .15); if (f > 60 && f < 1200) m = 69 + 12 * Math.log2(f / 440); }
+    if (Math.sqrt(en / W) > .006){ const f = yin(ring, o, W, tmin, tmax, srd, scratch, .15); if (f > 60 && f < 1200) m = 69 + 12 * Math.log2(f / 440) + (P.tune || 0) / 100; }
     cur = m ? {m, at: performance.now()} : cur;
     if (playing && live){ const st = songAt(tc); if (m && st != null && (!rec || live.cap0 != null)) live.pts.push(st, m); }
   }
@@ -717,6 +764,44 @@ function takeToRef(t){
   const p = new Float32Array(t.pts), end = t.end + 1, n = Math.ceil(end / .02), arr = new Float32Array(n);
   for (let i = 0; i < p.length; i += 2){ const k = Math.round((p[i] - P.lat) / .02); for (let j = k; j < k + 3; j++) if (j >= 0 && j < n) arr[j] = p[i + 1]; }
   return seg(arr, .02, 0);
+}
+
+/* ---------- 歌い方のヒント（お手本の音符と歌詞から作る） ---------- */
+const VOW = {a: 'あかさたなはまやらわがざだばぱぁゃゎ', i: 'いきしちにひみりぎじぢびぴぃ', u: 'うくすつぬふむゆるぐずづぶぷぅゅゔ', e: 'えけせてねへめれげぜでべぺぇ', o: 'おこそとのほもよろをごぞどぼぽぉょ'};
+function vowelOf(c){ const h = c >= 'ァ' && c <= 'ヶ' ? String.fromCharCode(c.charCodeAt(0) - 0x60) : c; for (const k in VOW) if (VOW[k].includes(h)) return k; return h === 'ん' ? 'n' : null; }
+// 同じ母音が続く所（例：か・さ・た…）は、口の形を変えずに音をつなげる意識を持つとなめらかに歌える
+function vowelRuns(ch){
+  const v = ch.map(o => o.c === 'ー' ? '-' : vowelOf(o.c)), out = new Array(ch.length).fill(false);
+  let pv = null, idx = [];
+  const flush = () => { if (idx.length >= 2) for (const k of idx) out[k] = true; idx = []; };
+  ch.forEach((o, k) => {
+    let x = v[k];
+    if (x === '-' || 'っッ'.includes(o.c)){ if (idx.length) idx.push(k); return; }
+    if (SMALL.includes(o.c) && x){ pv = x; if (idx.length){ flush(); } return; }
+    if (!x || x === 'n'){ flush(); pv = null; return; }
+    if (x === pv) idx.push(k); else { flush(); idx = [k]; }
+    pv = x;
+  });
+  flush();
+  return out;
+}
+const HINT = {br: 'V', long: 'のばす', up: '跳躍↑', dn: '跳躍↓', hi: '高音'};
+const HINT_TIP = {br: 'ここで息を吸う', long: '息の量を一定に。最後にビブラートを', up: '上の音を先に頭で鳴らしてから跳ぶ', dn: '落ちすぎないよう下の音を狙う', hi: '喉を締めず、口を縦に開ける'};
+function buildG(){
+  const R = song?.R || [], G = [];
+  if (R.length){
+    const ms = R.map(n => n.m).sort((a, b) => a - b), top = ms[Math.floor(ms.length * .92)];
+    let lastHi = -9;
+    R.forEach((n, i) => {
+      const pv = R[i - 1], d = n.e - n.s;
+      if (!pv || n.s - pv.e >= .35) G.push({t: n.s, k: 'br'});
+      else if (n.m - pv.m >= 5) G.push({t: n.s, k: 'up', m: n.m});
+      else if (pv.m - n.m >= 5) G.push({t: n.s, k: 'dn', m: n.m});
+      if (d >= 1) G.push({t: n.s + .05, k: 'long', m: n.m, e: n.e});
+      if (n.m >= top && n.m - (pv?.m ?? n.m) >= 0 && n.s - lastHi > 4){ G.push({t: n.s, k: 'hi', m: n.m}); lastHi = n.s; }
+    });
+  }
+  song.G = G;
 }
 
 /* ---------- 歌詞 ---------- */
@@ -812,7 +897,7 @@ function buildL(){
     let last = -1;
     for (const o of ch){ if (!N) break; if (o.w){ last = Math.min(N - 1, Math.floor(o.b / C * N + 1e-6)); lab[last] += o.c; } else if (last >= 0 && (SMALL.includes(o.c) || o.c === 'ー')) lab[last] += o.c; }
     const end = N ? notes[N - 1].e : Math.min(nx, s + Math.max(1.5, C * .3));
-    return {s, nx, end, x: l.x, ch, C, notes, lab};
+    return {s, nx, end, x: l.x, ch, C, notes, lab, vr: vowelRuns(ch)};
   });
 }
 // 行の中で今どこまで歌ったか（音符が鳴っている間だけ進む）
@@ -843,7 +928,7 @@ function drawLyr(){
   if (!song?.L){ el.hidden = true; return; }
   el.hidden = false;
   const t = pos, i = lyrIdx(t), L = song.L[i], N = song.L[i + 1], key = i + '|' + L.x;
-  if (key !== lyrKey){ lyrKey = key; $('l1').innerHTML = L.ch.map(o => `<span>${esc(o.c)}</span>`).join(''); $('l2').textContent = N ? N.x : ''; fitL1(); }
+  if (key !== lyrKey){ lyrKey = key; $('l1').innerHTML = L.ch.map((o, k) => `<span${P.hint && L.vr[k] ? ' data-v' : ''}>${esc(o.c)}</span>`).join(''); $('l2').textContent = N ? N.x : ''; fitL1(); }
   const f = charFill(L, t < L.s - .3 ? 0 : lineProg(L, t)), sp = $('l1').children;
   for (let k = 0; k < sp.length; k++){
     const v = f[k], s = sp[k], c = v >= 1 ? 'd' : v <= 0 ? '' : 'p';
@@ -899,6 +984,77 @@ $('bTapU').onclick = () => {
   start(false, Math.max(0, (tap.i ? tap.ls[tap.i - 1].t : 0) - 1)); ui();
 };
 $('bTapX').onclick = () => { stop(); finishTap(); };
+
+/* ---------- 振り返り分析（ボイトレ目線） ---------- */
+function analyze(p){
+  const R = song?.R || [], out = [], T = [], M = [];
+  for (let i = 0; i < p.length; i += 2){ T.push(p[i] - P.lat); M.push(p[i + 1]); }
+  const span = (a, b) => { let lo = 0, hi = T.length; while (lo < hi){ const mi = (lo + hi) >> 1; if (T[mi] < a) lo = mi + 1; else hi = mi; } const r = []; for (let i = lo; i < T.length && T[i] <= b; i++) r.push(i); return r; };
+  const fold = (m, r) => m - 12 * Math.round((m - r) / 12);
+  const add = (title, lv, msg, tip, at) => out.push({title, lv, msg, tip, at});
+  const ts = techs(p), tc = techCount(ts);
+  if (R.length && T.length){
+    const t0 = T[0], t1 = T[T.length - 1], NS = [];
+    for (const [i, n] of R.entries()){
+      if (n.s < t0 - .2 || n.e > t1 + .2 || n.e - n.s < .15) continue;
+      const ix = span(n.s + .06, n.e), cov = ix.length / Math.max(1, (n.e - n.s - .06) * 40);
+      if (ix.length < 3){ NS.push({n, i, sung: false}); continue; }
+      const ds = ix.map(k => (fold(M[k], n.m) - n.m) * 100), med = median(ds);
+      const on = T[span(n.s - .15, n.e)[0]], on0 = T[span(n.s - .4, n.e)[0]];
+      const head = on != null ? span(on, on + .06).map(k => (fold(M[k], n.m) - n.m) * 100) : [];
+      NS.push({n, i, sung: true, cov, med, ds, head: head.length ? head.reduce((x, y) => x + y, 0) / head.length : null, on: on0 != null ? on0 - n.s : null});
+    }
+    const S = NS.filter(x => x.sung);
+    if (S.length >= 5){
+      // 音程の正確さと全体の傾向
+      const good = S.filter(x => Math.abs(x.med) <= 50).length / S.length, bias = median(S.map(x => x.med));
+      const worst = S.slice().sort((a, b) => Math.abs(b.med) - Math.abs(a.med))[0];
+      add('音程', good >= .8 ? 0 : good >= .6 ? 1 : 2, `${Math.round(good * 100)}% の音が正しい高さ` + (Math.abs(bias) >= 15 ? `。全体に${bias < 0 ? '低め' : '高め'}（${bias > 0 ? '+' : ''}${Math.round(bias)}¢）` : ''),
+        Math.abs(bias) >= 15 ? (bias < 0 ? '音を「上から当てる」意識で。息の支えが弱いと下がりやすい' : '力みすぎると上ずる。肩と喉の力を抜く') : 'ガイドメロディを小さく流して確かめながら歌う', worst.n.s);
+      // 高音・低音
+      const sm = S.map(x => x.n.m).sort((a, b) => a - b), hiT = sm[Math.floor(sm.length * .8)], loT = sm[Math.floor(sm.length * .2)];
+      const H = S.filter(x => x.n.m >= hiT), Lo = S.filter(x => x.n.m <= loT), mid = median(S.filter(x => x.n.m > loT && x.n.m < hiT).map(x => x.med).concat([bias]));
+      if (H.length >= 3){ const hb = median(H.map(x => x.med)); const w = H.slice().sort((a, b) => a.med - b.med)[0]; add('高音', hb - mid <= -25 || hb <= -40 ? 2 : hb - mid <= -12 || hb <= -25 ? 1 : 0, hb - mid <= -12 ? `高い音でさらに ${Math.round(-(hb - mid))}¢ 下がりがち` : hb <= -25 ? `高い音が低め（${Math.round(hb)}¢）` : '高い音も安定', '高音は喉を上げず、息のスピードで出す。リップロールで高音の通り道を作る', w.n.s); }
+      if (Lo.length >= 3){ const lb = median(Lo.map(x => x.med)); if (Math.abs(lb - mid) >= 25) add('低音', 1, `低い音で${lb < mid ? '下がり' : '上ずり'}がち（${lb - mid > 0 ? '+' : ''}${Math.round(lb - mid)}¢）`, '低音は響きを胸に落とす。音量を無理に出さない', Lo[0].n.s); }
+      // 音の入り（アタック）
+      const A = S.filter(x => x.head != null && (x.i === 0 || x.n.s - R[x.i - 1].e > .1 || Math.abs(x.n.m - R[x.i - 1].m) >= 3));
+      if (A.length >= 3){ const low = A.filter(x => x.head - x.med <= -50), fr = low.length / A.length; const w = A.slice().sort((a, b) => (a.head - a.med) - (b.head - b.med))[0];
+        add('音の入り', fr >= .4 ? 2 : fr >= .2 ? 1 : 0, fr >= .2 ? `出だしの ${Math.round(fr * 100)}% が下から入っている` : '出だしから狙った高さに入れている', fr >= .2 ? 'しゃくりは「わざと」使う所だけに。音の頭を真上から当てる練習を' : 'しゃくりを入れる所は意図して使えるとさらに表情が出る', w.n.s); }
+      // リズム（歌い出し）
+      const P0 = S.filter(x => x.on != null && (x.i === 0 || x.n.s - R[x.i - 1].e >= .3));
+      if (P0.length >= 3){ const lag = median(P0.map(x => x.on)); const w = P0.slice().sort((a, b) => Math.abs(b.on) - Math.abs(a.on))[0];
+        add('リズム', Math.abs(lag) >= .15 ? 2 : Math.abs(lag) >= .08 ? 1 : 0, Math.abs(lag) >= .08 ? `歌い出しが${lag > 0 ? '遅れ' : '早まり'}がち（${lag > 0 ? '+' : ''}${lag.toFixed(2)}秒）` : '歌い出しのタイミングは合っている', lag > .08 ? '前の小節の終わりで息を吸い終えておく。「V」の所で準備' : lag < -.08 ? '伴奏をよく聴いて、急がず拍の頭を待つ' : 'この調子で', w.n.s); }
+      // ロングトーン
+      const LT = S.filter(x => x.n.e - x.n.s >= .8 && x.ds.length >= 12);
+      if (LT.length){ let drop = 0, wob = 0, w = LT[0], wv = 0;
+        for (const x of LT){ const k = Math.floor(x.ds.length / 3), a = median(x.ds.slice(0, k)), b = median(x.ds.slice(-k)), dd = b - a; drop += dd; const sd = Math.sqrt(x.ds.reduce((s2, v) => s2 + (v - x.med) ** 2, 0) / x.ds.length); wob += sd; if (Math.abs(dd) + sd > wv){ wv = Math.abs(dd) + sd; w = x; } }
+        drop /= LT.length; wob /= LT.length;
+        add('伸ばす音', drop <= -35 || wob >= 70 ? 2 : drop <= -18 || wob >= 45 ? 1 : 0, drop <= -18 ? `伸ばすと後半で下がる（${Math.round(drop)}¢）` : wob >= 45 ? `伸ばす音が揺れる（±${Math.round(wob)}¢）` : '伸ばす音が安定している', drop <= -18 ? 'お腹の支えを最後まで保つ。ロングトーン練習（同じ高さで8秒）' : wob >= 45 ? '息の量を一定に。ビブラートは意図して最後だけかける' : '語尾にビブラートを足すと表現が広がる', w.n.s); }
+      // 語尾（フレーズの最後の音）
+      const E = S.filter(x => { const nx = R[x.i + 1]; return (!nx || nx.s - x.n.e >= .3) && x.ds.length >= 6; });
+      if (E.length >= 3){ const tail = median(E.map(x => median(x.ds.slice(-Math.ceil(x.ds.length * .3))) - x.med)); const w = E.slice().sort((a, b) => a.med - b.med)[0];
+        add('語尾', tail <= -40 ? 2 : tail <= -20 ? 1 : 0, tail <= -20 ? `フレーズの終わりで下がりがち（${Math.round(tail)}¢）` : '語尾まで音程を保てている', tail <= -20 ? '語尾は息を抜かずに最後まで歌い切る。フォールは狙った所だけ' : '語尾の処理（ビブラート・フォール）を使い分けると表情が出る', w.n.s); }
+      // 歌えていない所
+      const miss = NS.filter(x => !x.sung).length;
+      if (miss / NS.length >= .1){ const w = NS.find(x => !x.sung); add('声が出ていない所', miss / NS.length >= .25 ? 2 : 1, `${miss} 音で声が拾えていない`, '息継ぎの位置を見直すか、小さすぎる声を少し前に出す', w.n.s); }
+    }
+  }
+  // 表現（テクニック）
+  const vibs = ts.filter(e => e.k === 'vib');
+  const rate = vibs.length ? median(vibs.map(e => e.rate || 0)) : 0, depth = vibs.length ? median(vibs.map(e => e.depth || 0)) : 0;
+  const n = Object.values(tc).reduce((a, b) => a + b, 0);
+  add('表現', n >= 8 ? 0 : n >= 3 ? 1 : 2, n ? techStr(tc) : 'テクニックはまだ検出されていない',
+    !vibs.length ? 'ロングトーンの最後で、声を細かく揺らすビブラートを練習' : rate > 7.5 ? `ビブラートが速め（${rate.toFixed(1)}回/秒）。5〜6回/秒を目安にゆったり` : rate < 4.5 ? `ビブラートが遅め（${rate.toFixed(1)}回/秒）。揺れが大きいと音程が不安定に聴こえる` : depth < .25 ? 'ビブラートが浅め。もう少し大きく揺らすと伝わる' : `ビブラートは自然（${rate.toFixed(1)}回/秒）`, vibs[0]?.t);
+  return out;
+}
+function renderAna(){
+  const p = live && live.pts.length ? live.pts : take?.P;
+  if (!p || !p.length){ $('sheetBody').innerHTML = '<h2>分析</h2><p class="mute">歌ったあとに開くと、ボイトレの観点で振り返れます</p>'; return; }
+  const sc = live && live.pts.length ? scoreOf(bins(live.pts)) : take?.score, items = analyze(p);
+  $('sheetBody').innerHTML = `<h2>分析${sc != null ? `　<span class="big">${sc}%</span>` : ''}</h2>
+  ${song?.R?.length ? '' : '<p class="mute">お手本がないため、音程の項目は出ません</p>'}
+  <ul class="ana">${items.map(x => `<li class="lv${x.lv}"><div class="ah"><i></i><b>${esc(x.title)}</b>${x.at != null ? `<button class="ic" data-goto="${x.at}" aria-label="この場所を練習">${I.loop}${fmt(x.at)}</button>` : ''}</div><p>${esc(x.msg)}</p><small>${esc(x.tip)}</small></li>`).join('')}</ul>`;
+}
 
 /* ---------- 描画 ---------- */
 const cv = $('cv'), ov = $('ov');
@@ -971,6 +1127,22 @@ function drawMain(){
     }
   }
   g.globalAlpha = 1;
+  // 歌い方のヒント（上の帯）
+  if (P.hint && song.G){
+    g.font = '700 11px "Noto Sans JP",system-ui'; g.textBaseline = 'top'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.lineJoin = 'round';
+    for (const e of song.G){
+      if ((e.e ?? e.t) < x0 || e.t > x1) continue;
+      const x = X(e.t), near = e.t - t > -.3 && e.t - t < 1.2;
+      if (e.k === 'br'){ g.fillStyle = near ? '#e60012' : '#999'; g.font = '900 15px "Noto Sans JP",system-ui'; g.strokeText('V', x - 12, 4); g.fillText('V', x - 12, 4); g.font = '700 11px "Noto Sans JP",system-ui'; continue; }
+      const y = Math.max(22, Y(e.m) - rh * 1.6 - 12);
+      if (e.k === 'long'){ g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x, Y(e.m) + rh * .5, X(e.e) - x, 2); }
+      g.fillStyle = near ? '#111' : '#8a8a8a'; g.strokeText(HINT[e.k], x, y); g.fillText(HINT[e.k], x, y);
+    }
+    // 今のヒントの説明を左上に
+    const nx = song.G.find(e => e.k !== 'br' && e.t - t > -.2 && e.t - t < 1.2);
+    if (nx){ const s = HINT_TIP[nx.k]; g.font = '700 12px "Noto Sans JP",system-ui'; const w2 = g.measureText(s).width; g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(6, h - 24, w2 + 12, 20); g.fillStyle = '#111'; g.textBaseline = 'middle'; g.fillText(s, 12, h - 14); }
+    g.textBaseline = 'middle';
+  }
   // テクニックの印
   g.font = '700 11px "Noto Sans JP",system-ui'; g.textBaseline = 'top'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.lineJoin = 'round';
   for (const evs of [live && live.pts.length ? live.tech : take?.tech]){
@@ -1089,6 +1261,7 @@ $('bSong').onclick = () => openSheet('songs');
 $('bEmptyAdd').onclick = () => openSheet('songs');
 $('bTakes').onclick = () => openSheet('takes');
 $('bSet').onclick = () => openSheet('set');
+$('score').onclick = () => { if (playing) stop(); openSheet('ana'); };
 
 // 全体バー：タップでその位置へ
 {
@@ -1108,7 +1281,7 @@ $('bSet').onclick = () => openSheet('set');
 
 /* シート */
 let sheetKind = '';
-function openSheet(k){ sheetKind = k; $('sheet').hidden = false; ({songs: renderSongs, takes: renderTakes, set: renderSet})[k](); }
+function openSheet(k){ sheetKind = k; $('sheet').hidden = false; ({songs: renderSongs, takes: renderTakes, set: renderSet, ana: renderAna})[k](); }
 function closeSheet(){ $('sheet').hidden = true; sheetKind = ''; }
 $('sheetClose').onclick = closeSheet; $('scrim').onclick = closeSheet;
 
@@ -1153,7 +1326,7 @@ async function renderTakes(){
   <ul class="list">
     <li class="${take ? '' : 'sel'}"><button class="grow" data-take="">伴奏のみ</button></li>
     ${list.map(t => `<li class="${take?.id === t.id ? 'sel' : ''}"><button class="grow" data-take="${esc(t.id)}"><span class="n">${d(t.created)}　${fmt(t.start)}–${fmt(t.end)}${techStr(t.tech) ? `<small class="tq">${techStr(t.tech)}</small>` : ''}</span><span class="sc">${t.score == null ? '' : t.score + '%'}</span></button>
-      <button class="ic" data-asref="${esc(t.id)}">お手本に</button><button class="ic" data-export="${esc(t.id)}" aria-label="書き出し">${I.save}</button><button class="ic" data-deltake="${esc(t.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}
+      <button class="ic" data-ana-take="${esc(t.id)}">分析</button><button class="ic" data-asref="${esc(t.id)}">お手本に</button><button class="ic" data-export="${esc(t.id)}" aria-label="書き出し">${I.save}</button><button class="ic" data-deltake="${esc(t.id)}" aria-label="削除">${I.trash}</button></li>`).join('')}
   </ul>`;
 }
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1165,6 +1338,7 @@ const SL = [
   ['lat', '声のタイミング', 0, .4, .005, v => Math.round(v * 1000) + 'ms'],
   ['pre', '少し前から再生', 0, 5, .5, v => v + '秒'],
   ['zoom', '表示の長さ', 3, 12, .5, v => v + '秒'],
+  ['tune', '音程の補正', -100, 100, 5, v => (v > 0 ? '+' : '') + v + '¢'],
 ];
 function renderSet(){
   const kind = song?.yt ? 'yt' : song ? 'file' : null;
@@ -1174,8 +1348,10 @@ function renderSet(){
   ${SL.filter(x => (!x[6] || !kind || x[6] === kind) && !(IOS && x[0] === 'ytv')).map(([k, l, a, b, s, f]) => (k === 'lat' ? '<h3>その他</h3>' : '') + `<div class="set"><div><span>${l}</span><output id="o_${k}">${f(P[k])}</output></div><input type="range" id="s_${k}" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${P[k]}"></div>`).join('')}
   <label class="chk"><input type="checkbox" id="c_fold" data-c="fold" ${P.fold ? 'checked' : ''}>オクターブ違いも正解</label>
   <label class="chk"><input type="checkbox" id="c_echo" data-c="echo" ${P.echo ? 'checked' : ''}>エコーキャンセル（スピーカー用）</label>
+  <label class="chk"><input type="checkbox" id="c_hint" data-c="hint" ${P.hint ? 'checked' : ''}>歌い方のヒントを表示</label>
   <ul class="tips">
     <li>聴き返して声が遅れるなら「声のタイミング」を大きく</li>
+    <li>ガイドメロディと同じ高さで歌っても線がずれる時は「音程の補正」で合わせる</li>
     <li>黒＝合っている　赤＝ずれている</li>
     <li>赤い小さな文字は判定したテクニック（ビブラート・しゃくり・フォール・こぶし・ロングトーン）</li>
     <li>お手本を前の版で作った曲は「ボーカル」で読み込み直すと、ノイズやビブラートの乱れが減ります</li>
@@ -1220,6 +1396,8 @@ $('sheetBody').addEventListener('click', async e => {
   if (ds.midi != null && midiTracks){ const t = midiTracks[+ds.midi]; setRef(t.notes.map(n => ({...n})), 'MIDI：' + midiTracks.fileName + ' / ' + t.name); midiTracks = null; toast('MIDIをお手本にしました'); renderSongs(); }
   if (ds.take != null){ if (ds.take === '') selectTake(null); else selectTake(await get('takes', ds.take)); closeSheet(); }
   if (ds.asref){ const t = await get('takes', ds.asref); if (t){ setRef(takeToRef(t), 'テイク'); toast('このテイクをお手本にしました'); } }
+  if (ds.goto != null){ const s0 = +ds.goto; closeSheet(); stop(); A = Math.max(0, s0 - 1); B = Math.min(dur(), s0 + 4); loopOn = true; pos = A; ui(); toast(`${fmt(A)}〜${fmt(B)} をくり返します`); }
+  if (ds.anaTake){ const t = await get('takes', ds.anaTake); if (t){ selectTake(t); openSheet('ana'); } }
   if (ds.export){ const t = await get('takes', ds.export); if (t) exportTake(t); }
   if (ds.deltake && arm('t' + ds.deltake)){ await del('takes', ds.deltake); if (take?.id === ds.deltake) selectTake(null); renderTakes(); }
 });
@@ -1267,7 +1445,7 @@ requestAnimationFrame(frame);
   if (q.get('yt')){ history.replaceState(null, '', location.pathname); try { await addYT(q.get('yt'), q.get('name') || ''); return; } catch {} }
   try { const id = localStorage.getItem('kp-last'); if (id){ const r = await get('songs', id); if (r) await openSong(r); } } catch {}
 })();
-window.__kp = {parseMidi, seg, yin, techs, parseLyr, alignLines, mora, mp4Lyr, get L(){ return song?.L; }, get state(){ let y = null; try { y = yt?.getCurrentTime(); } catch {} return {song: !!song, R: song?.R?.length, pos, playing, yt: y}; }};
+window.__kp = {parseMidi, seg, yin, techs, analyze, vowelRuns, get G(){ return song?.G; }, get R(){ return song?.R; }, parseLyr, alignLines, mora, mp4Lyr, get L(){ return song?.L; }, get state(){ let y = null; try { y = yt?.getCurrentTime(); } catch {} return {song: !!song, R: song?.R?.length, pos, playing, yt: y}; }};
 }
 </script>
 </body>
